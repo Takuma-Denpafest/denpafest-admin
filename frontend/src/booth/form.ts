@@ -11,7 +11,13 @@ export type BoothForm = Omit<BoothContent, "sessions" | "menu"> & {
 export type SessionRow = { key: string; festivalDayId: string; startsAt: string; endsAt: string };
 
 /** 価格は、消して打ち直せるように文字で持つ */
-export type MenuRow = { key: string; name: string; price: string; description: string };
+export type MenuRow = {
+  key: string;
+  name: string;
+  price: string;
+  description: string;
+  imageId: string;
+};
 
 export function toForm(content: BoothContent): BoothForm {
   return {
@@ -22,23 +28,25 @@ export function toForm(content: BoothContent): BoothForm {
       startsAt,
       endsAt,
     })),
-    menu: content.menu.map(({ name, price, description }) => ({
+    menu: content.menu.map(({ name, price, description, imageId }) => ({
       key: uuidv7(),
       name,
       price: String(price),
       description,
+      imageId,
     })),
   };
 }
 
 export function toContent(form: BoothForm): BoothContent {
-  const { organizationId, name, description, locationId, status, sessions, menu } = form;
+  const { organizationId, name, description, locationId, status, sessions, menu, imageIds } = form;
   return create(BoothContentSchema, {
     organizationId,
     name,
     description,
     locationId,
     status,
+    imageIds,
     sessions: sessions.map(({ key: _, ...session }) => session),
     menu: menu.map(({ key: _, price, ...item }) => ({ ...item, price: Number(price) })),
   });

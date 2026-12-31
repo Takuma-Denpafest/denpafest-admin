@@ -9,6 +9,7 @@ import {
 import { type LocationContent, LocationService } from "@/gen/denpafest/admin/v1/location_pb";
 import type { OrganizationContent } from "@/gen/denpafest/admin/v1/organization_pb";
 import type { SyncSettings } from "@/gen/denpafest/admin/v1/sync_pb";
+import { Photo } from "@/image/Photo";
 import { organizationTypeLabels } from "@/organization/labels";
 import { formatDay } from "./dates";
 
@@ -86,18 +87,37 @@ export function useBoothFields(): ContentField<BoothContent>[] {
         ),
     },
     {
+      key: "imageIds",
+      label: "写真",
+      show: ({ imageIds }) =>
+        imageIds.length > 0 && (
+          <ul className="flex flex-wrap gap-2">
+            {imageIds.map((id, index) => (
+              <li key={id}>
+                <Photo id={id} alt={`${index + 1}枚目の写真`} className="aspect-4/3 w-24" />
+              </li>
+            ))}
+          </ul>
+        ),
+    },
+    {
       key: "menu",
       label: "メニュー",
       show: ({ menu }) =>
         menu.length > 0 && (
           <ul className="flex flex-col gap-1">
-            {menu.map(({ name, price, description }, index) => (
+            {menu.map(({ name, price, description, imageId }, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: 表示だけで、並びは変わらない
-              <li key={index}>
-                {name} <span className="tabular-nums">{formatPrice(price)}</span>
-                {description && (
-                  <span className="block text-sm text-muted-foreground">{description}</span>
+              <li key={index} className="flex gap-2">
+                {imageId && (
+                  <Photo id={imageId} alt={`${name}の写真`} className="size-12 shrink-0" />
                 )}
+                <div className="min-w-0">
+                  {name} <span className="tabular-nums">{formatPrice(price)}</span>
+                  {description && (
+                    <span className="block text-sm text-muted-foreground">{description}</span>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

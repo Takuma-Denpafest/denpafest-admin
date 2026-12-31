@@ -19,6 +19,7 @@ import {
 import { formatDateTime } from "@/content/dates";
 import { OrganizationService } from "@/gen/denpafest/admin/v1/organization_pb";
 import { organizationTypeLabels } from "@/organization/labels";
+import { NewOrganization } from "@/organization/NewOrganization";
 
 export const Route = createFileRoute("/$year/organizations/")({
   validateSearch: (search): { q?: string } =>
@@ -50,9 +51,7 @@ function OrganizationList() {
         >
           パスワードを印刷
         </Link>
-        <Link from={Route.fullPath} to="/$year/organizations/new" className={cn(buttonVariants())}>
-          団体を登録
-        </Link>
+        <NewOrganization />
       </div>
       <Input
         type="search"

@@ -1,9 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { cn } from "cn";
 import { useSession } from "@/auth/session";
 import { PageTitle } from "@/components/PageTitle";
 import { Panel } from "@/components/Panel";
-import { buttonVariants } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -13,6 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { festivalStatusLabels } from "@/festival/labels";
+import { NewFestival } from "@/festival/NewFestival";
 
 export const Route = createFileRoute("/$year/festivals/")({ component: FestivalList });
 
@@ -24,11 +23,7 @@ function FestivalList() {
         <div className="mr-auto">
           <PageTitle>年度</PageTitle>
         </div>
-        {session?.canCreateFestival && (
-          <Link from={Route.fullPath} to="/$year/festivals/new" className={cn(buttonVariants())}>
-            年度を作成
-          </Link>
-        )}
+        {session?.canCreateFestival && <NewFestival />}
       </div>
       <Panel>
         <Table className="table-fixed">

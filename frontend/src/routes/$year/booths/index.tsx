@@ -1,15 +1,15 @@
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { cn } from "cn";
 import { useState } from "react";
 import { useSession } from "@/auth/session";
+import { NewBooth } from "@/booth/NewBooth";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
 import { QueryStatus } from "@/components/QueryStatus";
 import { Reorder } from "@/components/Reorder";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
@@ -95,11 +95,7 @@ function BoothList() {
             並べ替え
           </Button>
         )}
-        {list.data?.canCreate && (
-          <Link from={Route.fullPath} to="/$year/booths/new" className={cn(buttonVariants())}>
-            出展を追加
-          </Link>
-        )}
+        {list.data?.canCreate && <NewBooth />}
       </PageHeader>
       {isAdmin && (
         <div className="flex flex-wrap gap-3">

@@ -1,0 +1,432 @@
+//! 開発用の見本データを入れ、実行委員のパスワードを表示する。
+//!
+//! 本番の実行ファイルに含めないように、例として置く。画面と同じAPIを通すので、
+//! 入力の検査に通り、監査ログも残る。
+
+use std::io::Cursor;
+
+use anyhow::{Context, bail};
+use axum::{Router, body::Body};
+use clap::Parser;
+use denpafest_admin::{
+    bucket::Bucket,
+    change::Actor,
+    config::{Cli, Config},
+    db,
+    error::AppError,
+    festival,
+    images::ImageStore,
+    proto::denpafest::admin::v1::ErrorReason,
+    publish::Publisher,
+};
+use http::{HeaderValue, Request, header};
+use http_body_util::BodyExt;
+use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+const YEAR: i32 = 2027;
+/// `mise run storage:up` が作る、R2の代わりのバケット
+const SYNC_BUCKET: &str = "dev";
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let mut config = Cli::parse().config;
+    // サーバーを通さずに呼ぶので、接続元はヘッダーで伝える。
+    config.trust_forwarded_for = true;
+    let mut db = db::connect(&config.database_url).await?;
+
+    // 途中で止まって半端に残らないように、写真の保存先を先に確かめる。
+    let bucket = Bucket::from(&config.images);
+    if let Err(error) = bucket.check("images/connection-test").await {
+        bail!("image storage is unavailable: {}", bucket.describe(&error));
+    }
+
+    let created = festival::create(
+        &mut db,
+        &config.secret_key,
+        Uuid::now_v7(),
+        YEAR,
+        1,
+        "開発用の電波祭",
+        &Actor::default(),
+    )
+    .await;
+    let is_new = match created {
+        Ok(_) => true,
+        Err(AppError::InvalidInput {
+            reason: ErrorReason::AlreadyExists,
+            ..
+        }) => false,
+        Err(error) => return Err(error.into()),
+    };
+
+    let password = festival::admin_password(&mut db, &config.secret_key).await?;
+    let images = ImageStore::new(bucket);
+    let publisher = Publisher::new(db.clone(), config.secret_key.clone(), images.clone())?;
+    let app = denpafest_admin::http::app(db, &config, &images, &publisher)?;
+    let admin = Admin::log_in(app, &password).await?;
+
+    // 手で作ったデータがあるときは、混ぜない。
+    if admin.is_empty().await? {
+        add_samples(&admin).await?;
+        if is_new {
+            start_publishing(&admin, &config).await?;
+        }
+        eprintln!("{YEAR}年度に見本データを入れました。");
+    } else {
+        eprintln!("{YEAR}年度にはデータがあるので、見本データは入れません。");
+    }
+    eprintln!("実行委員のパスワード（団体のパスワードは「団体」の画面で見られます）:");
+    println!("{password}");
+    Ok(())
+}
+
+struct Booth {
+    organization: usize,
+    name: &'static str,
+    description: &'static str,
+    location: Option<usize>,
+    published: bool,
+    /// 開催日の番号、開始、終了
+    sessions: &'static [(usize, &'static str, &'static str)],
+    /// 名前、価格、説明、写真の有無
+    menu: &'static [(&'static str, i32, &'static str, bool)],
+    /// 見本の写真の幅と高さ
+    images: &'static [(u32, u32)],
+}
+
+const DAYS: [(&str, &str, &str); 2] = [
+    ("2027-11-06", "10:00", "16:00"),
+    ("2027-11-07", "10:00", "15:00"),
+];
+
+const LOCATIONS: [&str; 6] = [
+    "中庭",
+    "正門前",
+    "体育館",
+    "1号館 101教室",
+    "1号館 203教室",
+    "図書館前",
+];
+
+const ORGANIZATIONS: [(&str, &str); 7] = [
+    ("2年3組", "COMMERCIAL"),
+    ("3年1組", "COMMERCIAL"),
+    ("テニス部", "COMMERCIAL"),
+    ("科学部", "NON_COMMERCIAL"),
+    ("美術部", "NON_COMMERCIAL"),
+    ("地域の歴史と文化を調べて記録する研究会", "NON_COMMERCIAL"),
+    ("軽音楽部", "NO_BOOTH"),
+];
+
+/// 公開、下書き、場所や営業時間の未定、長い名前など、画面の見え方が変わるものをそろえる。
+const BOOTHS: [Booth; 8] = [
+    Booth {
+        organization: 0,
+        name: "たこ焼き",
+        description: "外はカリッと、中はとろっと。\n注文を受けてから焼きます。",
+        location: Some(0),
+        published: true,
+        sessions: &[(0, "10:00", "15:30"), (1, "10:00", "14:30")],
+        menu: &[
+            ("6個入り", 400, "ソースとマヨネーズ", true),
+            ("8個入り", 500, "", true),
+            ("ねぎ追加", 50, "", false),
+        ],
+        images: &[(1600, 1200), (900, 1200), (1600, 900)],
+    },
+    Booth {
+        organization: 1,
+        name: "クレープ",
+        description: "手作りの生地で包みます。",
+        location: Some(1),
+        published: true,
+        // 1日を2回に分ける
+        sessions: &[(0, "10:00", "12:00"), (0, "13:00", "15:00")],
+        menu: &[("いちご", 450, "", true), ("チョコバナナ", 450, "", false)],
+        images: &[(1200, 1200)],
+    },
+    Booth {
+        organization: 2,
+        name: "フランクフルト",
+        description: "",
+        location: Some(0),
+        published: true,
+        sessions: &[(0, "10:00", "16:00"), (1, "10:00", "15:00")],
+        menu: &[("フランクフルト", 250, "", false)],
+        images: &[],
+    },
+    Booth {
+        organization: 3,
+        name: "科学実験ショー",
+        description: "液体窒素を使った実験を見せます。",
+        location: Some(3),
+        published: true,
+        sessions: &[
+            (0, "11:00", "11:40"),
+            (0, "14:00", "14:40"),
+            (1, "13:00", "13:40"),
+        ],
+        menu: &[],
+        images: &[(1600, 900)],
+    },
+    Booth {
+        organization: 4,
+        name: "作品展示",
+        description: "1年間の作品を並べます。",
+        // 場所が未定のまま公開
+        location: None,
+        published: true,
+        sessions: &[(0, "10:00", "16:00"), (1, "10:00", "15:00")],
+        menu: &[],
+        images: &[(900, 1200), (1200, 900)],
+    },
+    Booth {
+        organization: 5,
+        name: "写真と地図でたどる学校のまわりの百年とこれからの町並み",
+        description: "",
+        location: Some(4),
+        published: false,
+        sessions: &[(1, "10:00", "15:00")],
+        menu: &[],
+        images: &[],
+    },
+    Booth {
+        organization: 0,
+        name: "ラムネ",
+        description: "",
+        location: Some(5),
+        published: false,
+        // 公開に必要な営業時間がまだない
+        sessions: &[],
+        menu: &[("ラムネ", 150, "", false)],
+        images: &[],
+    },
+    Booth {
+        organization: 2,
+        name: "ストラックアウト",
+        description: "",
+        location: None,
+        published: false,
+        sessions: &[],
+        menu: &[],
+        images: &[],
+    },
+];
+
+async fn add_samples(admin: &Admin) -> anyhow::Result<()> {
+    let mut days = Vec::new();
+    for (date, opens_at, closes_at) in DAYS {
+        let content = json!({ "date": date, "opensAt": opens_at, "closesAt": closes_at });
+        days.push(
+            admin
+                .create(
+                    "FestivalDayService/CreateFestivalDay",
+                    json!({ "content": content }),
+                )
+                .await?,
+        );
+    }
+    let mut locations = Vec::new();
+    for name in LOCATIONS {
+        let body = json!({ "content": { "name": name } });
+        locations.push(admin.create("LocationService/CreateLocation", body).await?);
+    }
+    let mut organizations = Vec::new();
+    for (name, kind) in ORGANIZATIONS {
+        let body = json!({ "name": name, "type": format!("ORGANIZATION_TYPE_{kind}") });
+        organizations.push(
+            admin
+                .create("OrganizationService/CreateOrganization", body)
+                .await?,
+        );
+    }
+
+    let mut hue = 0;
+    for booth in &BOOTHS {
+        let organization = &organizations[booth.organization];
+        let mut upload = async |(width, height)| {
+            hue += 1;
+            admin
+                .upload(organization, sample(width, height, hue)?)
+                .await
+        };
+        let mut images = Vec::new();
+        for size in booth.images {
+            images.push(upload(*size).await?);
+        }
+        let mut menu = Vec::new();
+        for (name, price, description, has_image) in booth.menu {
+            let image = if *has_image {
+                upload((800, 800)).await?
+            } else {
+                String::new()
+            };
+            menu.push(json!({
+                "name": name, "price": price, "description": description, "imageId": image,
+            }));
+        }
+        let sessions: Vec<_> = booth
+            .sessions
+            .iter()
+            .map(|(day, starts_at, ends_at)| {
+                json!({ "festivalDayId": days[*day], "startsAt": starts_at, "endsAt": ends_at })
+            })
+            .collect();
+
+        let body = json!({ "organizationId": organization, "name": booth.name });
+        let id = admin.create("BoothService/CreateBooth", body).await?;
+        let draft = admin
+            .call("BoothService/GetBooth", json!({ "id": id }))
+            .await?;
+        let status = if booth.published {
+            "PUBLISHED"
+        } else {
+            "DRAFT"
+        };
+        let content = json!({
+            "organizationId": organization,
+            "name": booth.name,
+            "description": booth.description,
+            "locationId": booth.location.map(|index| &locations[index]),
+            "status": format!("PUBLISH_STATUS_{status}"),
+            "sessions": sessions,
+            "menu": menu,
+            "imageIds": images,
+        });
+        let body = json!({ "id": id, "version": draft["version"], "content": content });
+        admin.call("BoothService/UpdateBooth", body).await?;
+    }
+    Ok(())
+}
+
+/// 年度を公開中にし、同期先を手元のバケットにする。
+async fn start_publishing(admin: &Admin, config: &Config) -> anyhow::Result<()> {
+    let session = admin.call("AuthService/GetSession", json!({})).await?;
+    let published = session["festivals"].as_array().is_some_and(|festivals| {
+        festivals
+            .iter()
+            .any(|festival| festival["status"] == "FESTIVAL_STATUS_PUBLISHED")
+    });
+    let status = admin.call("SyncService/GetSyncStatus", json!({})).await?;
+    // 使っている年度や同期先があれば、変えない。
+    if published || status["settings"]["bucket"].is_string() {
+        return Ok(());
+    }
+    let destination = json!({
+        "version": status["settingsVersion"],
+        "endpoint": config.images.image_endpoint,
+        "bucket": SYNC_BUCKET,
+        "accessKeyId": config.images.image_access_key_id,
+        "secretAccessKey": config.images.image_secret_access_key,
+    });
+    admin
+        .call("SyncService/UpdateSyncDestination", destination)
+        .await?;
+    admin
+        .call("FestivalService/PublishFestival", json!({}))
+        .await?;
+    Ok(())
+}
+
+/// ログインした実行委員
+struct Admin {
+    app: Router,
+    cookie: HeaderValue,
+}
+
+impl Admin {
+    async fn log_in(app: Router, password: &str) -> anyhow::Result<Self> {
+        let request = rpc("AuthService/Login", &json!({ "password": password }))?;
+        let response = app.clone().oneshot(request).await?;
+        let cookie = response
+            .headers()
+            .get(header::SET_COOKIE)
+            .and_then(|cookie| cookie.to_str().ok()?.split(';').next())
+            .context("failed to log in")?;
+        let cookie = HeaderValue::from_str(cookie)?;
+        Ok(Self { app, cookie })
+    }
+
+    async fn is_empty(&self) -> anyhow::Result<bool> {
+        for method in [
+            "FestivalDayService/ListFestivalDays",
+            "LocationService/ListLocations",
+            "BoothService/ListBooths",
+        ] {
+            if self.call(method, json!({})).await?["items"].is_array() {
+                return Ok(false);
+            }
+        }
+        let organizations = self
+            .call("OrganizationService/ListOrganizations", json!({}))
+            .await?;
+        // 実行委員会は年度と一緒にできる。
+        Ok(organizations["items"].as_array().map_or(0, Vec::len) <= 1)
+    }
+
+    /// 作って、IDを返す。
+    async fn create(&self, method: &str, mut body: Value) -> anyhow::Result<String> {
+        let id = Uuid::now_v7().to_string();
+        body["id"] = json!(id);
+        self.call(method, body).await?;
+        Ok(id)
+    }
+
+    async fn call(&self, method: &str, body: Value) -> anyhow::Result<Value> {
+        self.send(rpc(method, &body)?).await
+    }
+
+    async fn upload(&self, organization: &str, file: Vec<u8>) -> anyhow::Result<String> {
+        let uri = format!("/api/images?year={YEAR}&organization_id={organization}");
+        let image = self.send(Request::post(uri).body(file.into())?).await?;
+        let id = image["id"].as_str().context("image ID is missing")?;
+        Ok(id.to_owned())
+    }
+
+    async fn send(&self, mut request: Request<Body>) -> anyhow::Result<Value> {
+        let path = request.uri().path().to_owned();
+        request
+            .headers_mut()
+            .insert(header::COOKIE, self.cookie.clone());
+        let response = self.app.clone().oneshot(request).await?;
+        let status = response.status();
+        let body = response.into_body().collect().await?.to_bytes();
+        if !status.is_success() {
+            bail!("{path} failed: {}", String::from_utf8_lossy(&body));
+        }
+        Ok(serde_json::from_slice(&body)?)
+    }
+}
+
+fn rpc(method: &str, body: &Value) -> anyhow::Result<Request<Body>> {
+    let request = Request::post(format!("/api/denpafest.admin.v1.{method}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .header("festival-year", YEAR)
+        .header("x-forwarded-for", "127.0.0.1")
+        .body(body.to_string().into())?;
+    Ok(request)
+}
+
+/// 見分けられるように1枚ごとに色を変えた、写真の代わりの模様
+fn sample(width: u32, height: u32, number: u16) -> anyhow::Result<Vec<u8>> {
+    let color = |shift: f32| (f32::from(number) * 0.9 + shift).sin() * 60.0 + 150.0;
+    let base = [color(0.0), color(2.1), color(4.2)];
+    let radius = width.min(height) / 3;
+    let pixels = RgbImage::from_fn(width, height, |x, y| {
+        let (dx, dy) = (x.abs_diff(width / 2), y.abs_diff(height / 2));
+        let in_circle = dx * dx + dy * dy < radius * radius;
+        let light = if in_circle { 1.2 } else { 0.8 };
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "0から255に収まる"
+        )]
+        Rgb(base.map(|value| (value * light).clamp(0.0, 255.0) as u8))
+    });
+    let mut file = Cursor::new(Vec::new());
+    DynamicImage::from(pixels).write_to(&mut file, ImageFormat::Png)?;
+    Ok(file.into_inner())
+}

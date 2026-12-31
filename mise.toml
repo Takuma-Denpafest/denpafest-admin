@@ -39,7 +39,7 @@ depends = ["dev:server", "dev:web"]
 
 [tasks."dev:server"]
 description = "サーバーを起動 (http://localhost:8080)"
-depends = ["db:up", "storage:up"]
+depends = ["db:seed"]
 env = { LISTEN_ADDR = "0.0.0.0:8080" }
 run = "cargo run -p denpafest-admin"
 
@@ -64,14 +64,19 @@ run = [
   "curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors --aws-sigv4 aws:amz:auto:s3 --user denpafest:denpafest-development -X PUT http://127.0.0.1:9000/images -X PUT http://127.0.0.1:9000/dev",
 ]
 
+[tasks."db:reset"]
+description = "開発用のデータと写真をすべて消し、見本データを入れ直す"
+run = ["docker compose -f deploy/compose.yaml down --volumes", { task = "db:seed" }]
+
 [tasks."db:generate"]
 description = "モデルの変更からマイグレーションを作成"
 run = "toasty -p denpafest-admin migrate generate"
 
 [tasks."db:seed"]
-description = "開発用の年度を作り、実行委員のパスワードを表示"
-depends = ["db:up"]
-run = "cargo run -p denpafest-admin -- create-festival --year 2027 --edition 1 --name 開発用の電波祭"
+description = "開発用の見本データを入れ、実行委員のパスワードを表示（データがあれば何も変えない）"
+depends = ["db:up", "storage:up"]
+env = { RUST_LOG = "warn" }
+run = "cargo run -p denpafest-admin --example seed"
 
 [tasks."db:migrate"]
 description = "マイグレーションを適用"

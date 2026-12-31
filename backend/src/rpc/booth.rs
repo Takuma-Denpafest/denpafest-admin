@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use connectrpc::{RequestContext, Response, ServiceRequest, ServiceResult};
 use uuid::Uuid;
 
-use super::{check_order, content, parse_id};
+use super::{check_order, content, live::Live, parse_id};
 use crate::{
     access::{Access, Authorized},
     change::Record,
@@ -44,6 +44,7 @@ impl Booths {
             .order_by(Booth::fields().position().asc())
             .exec(&mut auth.db)
             .await?;
+        let live = Live::load(&mut auth.db, festival_id).await?;
         Ok(ListBoothsResponse {
             can_create,
             can_reorder: organization_id.is_none()
@@ -60,6 +61,7 @@ impl Booths {
                         .unwrap_or_default(),
                     name: booth.name,
                     status: pb::PublishStatus::from(booth.status).into(),
+                    live_state: live.state("booths", booth.id).into(),
                     ..Default::default()
                 })
                 .collect(),
@@ -102,13 +104,16 @@ impl BoothService for Booths {
         ctx: RequestContext,
         req: ServiceRequest<'_, GetBoothRequest>,
     ) -> ServiceResult<GetBoothResponse> {
-        let auth = self.0.booth(&ctx, parse_id("id", req.id)?).await?;
+        let mut auth = self.0.booth(&ctx, parse_id("id", req.id)?).await?;
+        let festival_id = auth.principal.organization.festival_id;
+        let live = Live::load(&mut auth.db, festival_id).await?;
         let owner = auth.resource.organization.get();
         let can = |action| self.0.can_on_organization(&auth.principal, action, owner);
         Response::ok(GetBoothResponse {
             version: auth.resource.version,
             content: Some((&BoothContent::from(&auth.resource)).into()).into(),
             organization_name: owner.name.clone(),
+            live_state: live.state("booths", auth.resource.id).into(),
             can_edit: can("editBooth")?,
             can_assign_location: can("assignLocation")?,
             ..Default::default()

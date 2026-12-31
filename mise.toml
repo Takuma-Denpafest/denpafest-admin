@@ -50,7 +50,14 @@ run = "docker compose -f deploy/compose.yaml up -d --wait"
 
 [tasks."db:down"]
 description = "開発用DBを停止（データは残る）"
-run = "docker compose -f deploy/compose.yaml down"
+run = "docker compose -f deploy/compose.yaml --profile storage down"
+
+[tasks."storage:up"]
+description = "同期を試すための、R2の代わりの保存先を起動し、バケット dev を作る"
+run = [
+  "docker compose -f deploy/compose.yaml --profile storage up -d --wait rustfs",
+  "curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors --aws-sigv4 aws:amz:auto:s3 --user denpafest:denpafest-development -X PUT http://127.0.0.1:9000/dev",
+]
 
 [tasks."db:generate"]
 description = "モデルの変更からマイグレーションを作成"

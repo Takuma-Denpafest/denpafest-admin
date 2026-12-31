@@ -8,6 +8,7 @@ import {
 } from "@/gen/denpafest/admin/v1/festival_day_pb";
 import { type LocationContent, LocationService } from "@/gen/denpafest/admin/v1/location_pb";
 import type { OrganizationContent } from "@/gen/denpafest/admin/v1/organization_pb";
+import type { SyncSettings } from "@/gen/denpafest/admin/v1/sync_pb";
 import { organizationTypeLabels } from "@/organization/labels";
 import { formatDay } from "./dates";
 
@@ -31,6 +32,12 @@ export const festivalDayFields: ContentField<FestivalDayContent>[] = [
 export const organizationFields: ContentField<OrganizationContent>[] = [
   { key: "name", label: "団体名", show: ({ name }) => name },
   { key: "type", label: "種類", show: ({ type }) => organizationTypeLabels[type] },
+];
+
+export const syncSettingsFields: ContentField<SyncSettings>[] = [
+  { key: "intervalMinutes", label: "間隔", show: ({ intervalMinutes }) => `${intervalMinutes}分` },
+  { key: "endpoint", label: "エンドポイント", show: ({ endpoint }) => endpoint },
+  { key: "bucket", label: "バケット", show: ({ bucket }) => bucket },
 ];
 
 export function formatPrice(price: number) {

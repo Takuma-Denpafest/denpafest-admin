@@ -1,0 +1,145 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/error.proto";
+import "denpafest/admin/v1/festival.proto";
+import "denpafest/admin/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+// 公開JSONの同期
+//
+// 同期するのは公開中の年度だけ。どの年度を開いていても、同じ設定と履歴を扱う。
+service SyncService {
+  // 設定、前回の結果、まだ公開していない変更を返す。
+  rpc GetSyncStatus(GetSyncStatusRequest) returns (GetSyncStatusResponse) {
+    option (access).action = "viewSync";
+  }
+  // 公開の履歴を新しい順に返す。
+  rpc ListPublications(ListPublicationsRequest) returns (ListPublicationsResponse) {
+    option (access).action = "viewSync";
+  }
+  // 次の同期を待たずに公開し、終わるまで待つ。
+  rpc PublishNow(PublishNowRequest) returns (PublishNowResponse) {
+    option (access).action = "publishNow";
+  }
+  rpc UpdateSyncInterval(UpdateSyncIntervalRequest) returns (UpdateSyncIntervalResponse) {
+    option (access).action = "editSyncSettings";
+  }
+  // 同期先に接続できることを確かめてから保存する。
+  rpc UpdateSyncDestination(UpdateSyncDestinationRequest) returns (UpdateSyncDestinationResponse) {
+    option (access).action = "editSyncSettings";
+  }
+}
+
+// 監査ログにも残す設定。鍵は含めない。
+message SyncSettings {
+  int32 interval_minutes = 1;
+  // 同期先が未設定なら空
+  string endpoint = 2;
+  string bucket = 3;
+}
+
+// 公開JSONの種類
+enum Document {
+  DOCUMENT_UNSPECIFIED = 0;
+  DOCUMENT_FESTIVAL = 1;
+  DOCUMENT_LOCATIONS = 2;
+  DOCUMENT_BOOTHS = 3;
+  DOCUMENT_EVENTS = 4;
+  DOCUMENT_KARAOKE = 5;
+  DOCUMENT_BUS = 6;
+  DOCUMENT_NEWS = 7;
+  DOCUMENT_SPONSORS = 8;
+}
+
+// まだ公開していない変更
+message PendingChange {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_ADDED = 1;
+    KIND_CHANGED = 2;
+    KIND_REMOVED = 3;
+    KIND_REORDERED = 4;
+  }
+  Document document = 1;
+  Kind kind = 2;
+  // 対象の名前。一覧を持たない種類と並べ替えでは空
+  repeated string names = 3;
+}
+
+message Publication {
+  enum Status {
+    STATUS_UNSPECIFIED = 0;
+    STATUS_RUNNING = 1;
+    STATUS_SUCCEEDED = 2;
+    STATUS_FAILED = 3;
+  }
+  string id = 1;
+  Status status = 2;
+  google.protobuf.Timestamp started_at = 3;
+  // 同じ失敗が続いたときは、最後に失敗した日時
+  google.protobuf.Timestamp finished_at = 4;
+  // すぐに公開した団体の名前。定期の同期なら空
+  string organization_name = 5;
+  string endpoint = 6;
+  string bucket = 7;
+  // 失敗したときの理由
+  ErrorInfo failure = 8;
+}
+
+message GetSyncStatusRequest {}
+
+message GetSyncStatusResponse {
+  // 公開中の年度。なければ空
+  Festival festival = 1;
+  SyncSettings settings = 2;
+  uint64 settings_version = 3;
+  google.protobuf.Timestamp next_run_at = 4;
+  // 今の同期先に、最後に成功した公開
+  Publication last_success = 5;
+  // 最後に行った公開
+  Publication latest = 6;
+  repeated PendingChange changes = 7;
+  // 次の同期で送るものがあるか。前回失敗していれば、変更がなくても送り直す
+  bool needs_publish = 8;
+}
+
+message ListPublicationsRequest {
+  // 前のページの next_page_token
+  string page_token = 1;
+}
+
+message ListPublicationsResponse {
+  repeated Publication items = 1;
+  // 続きがなければ空
+  string next_page_token = 2;
+}
+
+message PublishNowRequest {}
+
+message PublishNowResponse {
+  // 前回の公開から何も変わっていなければ空
+  Publication publication = 1;
+}
+
+message UpdateSyncIntervalRequest {
+  // 編集を始めたときの settings_version
+  uint64 version = 1;
+  int32 interval_minutes = 2;
+}
+
+message UpdateSyncIntervalResponse {}
+
+message UpdateSyncDestinationRequest {
+  // 編集を始めたときの settings_version
+  uint64 version = 1;
+  // http:// か https:// で始まる、バケット名を含まないURL
+  string endpoint = 2;
+  string bucket = 3;
+  // 鍵は両方を入れる。変えないときは両方を空にする
+  string access_key_id = 4;
+  string secret_access_key = 5;
+}
+
+message UpdateSyncDestinationResponse {}

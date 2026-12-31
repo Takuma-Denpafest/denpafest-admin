@@ -36,6 +36,17 @@ enum PublishStatus {
   PUBLISH_STATUS_PUBLISHED = 2;
 }
 
+// 公開にしたデータが、公開中の年度の公開JSONに出ているか
+enum LiveState {
+  // 下書きか、公開中の年度のデータではない
+  LIVE_STATE_UNSPECIFIED = 0;
+  // 次の同期で公開される
+  LIVE_STATE_WAITING = 1;
+  LIVE_STATE_LIVE = 2;
+  // 公開中だが、最新の変更は次の同期で反映される
+  LIVE_STATE_LIVE_WITH_CHANGES = 3;
+}
+
 // 出展の内容。1回の保存と、変更履歴の単位
 message BoothContent {
   string organization_id = 1;
@@ -77,6 +88,7 @@ message ListBoothsResponse {
     PublishStatus status = 5;
     // 公開に必要な営業時間がまだない
     bool missing_sessions = 6;
+    LiveState live_state = 7;
   }
   repeated Item items = 1;
   // 出展を追加できる団体を指定したとき、または全団体を扱えるとき
@@ -94,6 +106,7 @@ message GetBoothResponse {
   string organization_name = 3;
   bool can_edit = 4;
   bool can_assign_location = 5;
+  LiveState live_state = 6;
 }
 
 message CreateBoothRequest {

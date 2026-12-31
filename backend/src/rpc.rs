@@ -5,19 +5,23 @@ mod content;
 mod credential;
 mod festival;
 mod festival_day;
+mod live;
 mod location;
 mod organization;
 mod status;
+mod sync;
 
 use std::{collections::HashSet, sync::Arc};
 
 use connectrpc::Router;
 use uuid::Uuid;
 
-use crate::{access::Access, error::AppError, model, proto::denpafest::admin::v1 as pb};
+use crate::{
+    access::Access, error::AppError, model, proto::denpafest::admin::v1 as pb, publish::Publisher,
+};
 
 /// すべてのRPCをまとめる。
-pub fn router(access: &Access) -> Router {
+pub fn router(access: &Access, publisher: &Publisher) -> Router {
     Router::new()
         .add_service(Arc::new(status::Status(access.clone())))
         .add_service(Arc::new(auth::Auth::new(access.clone())))
@@ -28,6 +32,10 @@ pub fn router(access: &Access) -> Router {
         .add_service(Arc::new(location::Locations(access.clone())))
         .add_service(Arc::new(booth::Booths(access.clone())))
         .add_service(Arc::new(audit::Audit(access.clone())))
+        .add_service(Arc::new(sync::Sync {
+            access: access.clone(),
+            publisher: publisher.clone(),
+        }))
 }
 
 fn parse_id(field: &'static str, value: &str) -> Result<Uuid, AppError> {

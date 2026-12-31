@@ -11,4 +11,6 @@ mod booth;
 mod festival;
 mod login;
 mod status;
+mod storage;
 mod support;
+mod sync;

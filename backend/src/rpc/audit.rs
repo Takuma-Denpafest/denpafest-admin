@@ -17,6 +17,7 @@ use crate::{
         self as pb, AuditService, GetAuditLogRequest, GetAuditLogResponse, ListAuditLogsRequest,
         ListAuditLogsResponse, RestoreRequest, RestoreResponse, content::Kind,
     },
+    publish::settings::SyncSettingsContent,
 };
 
 const PAGE_SIZE: usize = 50;
@@ -105,7 +106,7 @@ impl AuditService for Audit {
             }
             EntityType::Location => current::<LocationContent>(&mut change, entity_id).await?,
             EntityType::Booth => current::<BoothContent>(&mut change, entity_id).await?,
-            EntityType::Festival => (0, None),
+            EntityType::Festival | EntityType::Sync => (0, None),
         };
         drop(change);
         let read = |json: &Option<toasty::Json<Value>>| {
@@ -120,6 +121,7 @@ impl AuditService for Audit {
             current: current.into(),
             current_version: version,
             can_restore: log.before.is_some()
+                && log.entity_type != EntityType::Sync
                 && self.0.can_on_festival(&auth.principal, "restore")?,
             ..Default::default()
         })
@@ -162,7 +164,7 @@ impl AuditService for Audit {
                     .await
             }
             EntityType::Booth => change.restore::<BoothContent>(id, version, content).await,
-            EntityType::Festival => Err(AppError::NotFound),
+            EntityType::Festival | EntityType::Sync => Err(AppError::NotFound),
         }?;
         change.commit().await?;
         Response::ok(RestoreResponse::default())
@@ -196,6 +198,11 @@ fn read_content(entity_type: EntityType, json: Value) -> Result<pb::Content, App
         EntityType::Organization => parse::<OrganizationContent>(json)?,
         EntityType::Location => parse::<LocationContent>(json)?,
         EntityType::Booth => parse::<BoothContent>(json)?,
+        EntityType::Sync => {
+            let settings: SyncSettingsContent =
+                serde_json::from_value(json).map_err(anyhow::Error::from)?;
+            Kind::Sync(Box::new((&settings).into()))
+        }
         EntityType::Festival => return Err(anyhow::anyhow!("festivals have no content").into()),
     };
     Ok(wrap(kind))
@@ -250,6 +257,7 @@ fn entity_type(value: pb::EntityType) -> Option<EntityType> {
         pb::EntityType::Organization => Some(EntityType::Organization),
         pb::EntityType::Location => Some(EntityType::Location),
         pb::EntityType::Booth => Some(EntityType::Booth),
+        pb::EntityType::Sync => Some(EntityType::Sync),
     }
 }
 
@@ -264,6 +272,8 @@ impl From<&AuditLog> for pb::AuditLog {
             AuditAction::Login => pb::AuditAction::Login,
             AuditAction::ViewPassword => pb::AuditAction::ViewPassword,
             AuditAction::ReissuePassword => pb::AuditAction::ReissuePassword,
+            AuditAction::Publish => pb::AuditAction::Publish,
+            AuditAction::Close => pb::AuditAction::Close,
         };
         let entity_type = match log.entity_type {
             EntityType::Festival => pb::EntityType::Festival,
@@ -271,6 +281,7 @@ impl From<&AuditLog> for pb::AuditLog {
             EntityType::Organization => pb::EntityType::Organization,
             EntityType::Location => pb::EntityType::Location,
             EntityType::Booth => pb::EntityType::Booth,
+            EntityType::Sync => pb::EntityType::Sync,
         };
         Self {
             id: log.id.to_string(),

@@ -23,6 +23,7 @@ RUN mkdir backend/src \
     && cargo build --release --locked \
     && rm -r backend/build.rs backend/src
 COPY proto proto
+COPY schema schema
 COPY backend backend
 # Cargoは更新時刻で変更を見分ける。上の仮のファイルより新しくして、必ずビルドし直す。
 RUN find backend -name '*.rs' -exec touch {} + && cargo build --release --locked

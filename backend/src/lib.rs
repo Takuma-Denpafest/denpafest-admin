@@ -9,6 +9,7 @@ pub mod festival;
 pub mod http;
 mod login_limiter;
 pub mod model;
+pub mod publish;
 mod rpc;
 pub mod secret;
 

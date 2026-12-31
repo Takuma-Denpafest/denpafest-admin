@@ -604,6 +604,7 @@ mod tests {
                 "listOrganizations",
                 "reorderBooths",
                 "reorderLocations",
+                "publishFestival",
                 "restore",
                 "viewAuditLogs",
                 "viewPasswords",
@@ -618,12 +619,24 @@ mod tests {
             }
         }
         for status in [Preparing, Published, Closed] {
-            assert_eq!(decide("createFestival", status), ["allow", "deny", "deny"]);
+            for action in [
+                "createFestival",
+                "viewSync",
+                "publishNow",
+                "editSyncSettings",
+            ] {
+                assert_eq!(
+                    decide(action, status),
+                    ["allow", "deny", "deny"],
+                    "{action}"
+                );
+            }
         }
         for action in [
             "createOrganization",
             "reissuePassword",
             "createLocation",
+            "publishFestival",
             "restore",
         ] {
             assert_eq!(decide(action, Closed), ["locked"; 3], "{action}");

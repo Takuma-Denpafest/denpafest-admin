@@ -42,6 +42,8 @@ pub enum AuditAction {
     Login,
     ViewPassword,
     ReissuePassword,
+    Publish,
+    Close,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, toasty::Embed)]
@@ -51,4 +53,5 @@ pub enum EntityType {
     Organization,
     Location,
     Booth,
+    Sync,
 }

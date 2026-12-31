@@ -12,6 +12,8 @@ import {
 } from "@/components/ui/table";
 import { festivalStatusLabels } from "@/festival/labels";
 import { NewFestival } from "@/festival/NewFestival";
+import { PublishFestival } from "@/festival/PublishFestival";
+import { FestivalStatus } from "@/gen/denpafest/admin/v1/festival_pb";
 
 export const Route = createFileRoute("/$year/festivals/")({ component: FestivalList });
 
@@ -32,24 +34,39 @@ function FestivalList() {
               <TableHead className="w-24">開催年</TableHead>
               <TableHead>名称</TableHead>
               <TableHead className="w-28">状態</TableHead>
+              {session?.canCreateFestival && (
+                <TableHead className="w-32">
+                  <span className="sr-only">操作</span>
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {session?.festivals.map(({ year, name, status }) => (
-              <TableRow key={year} className="relative">
-                <TableCell>{year}</TableCell>
-                <TableCell className="truncate" title={name}>
-                  <Link
-                    to="/$year"
-                    params={{ year: String(year) }}
-                    className="font-medium underline decoration-border underline-offset-4 after:absolute after:inset-0"
-                  >
-                    {name}
-                  </Link>
-                </TableCell>
-                <TableCell>{festivalStatusLabels[status]}</TableCell>
-              </TableRow>
-            ))}
+            {session?.festivals.map((festival) => {
+              const { year, name, status } = festival;
+              return (
+                <TableRow key={year} className="relative">
+                  <TableCell>{year}</TableCell>
+                  <TableCell className="truncate" title={name}>
+                    <Link
+                      to="/$year"
+                      params={{ year: String(year) }}
+                      className="font-medium underline decoration-border underline-offset-4 after:absolute after:inset-0"
+                    >
+                      {name}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{festivalStatusLabels[status]}</TableCell>
+                  {session.canCreateFestival && (
+                    <TableCell className="text-right">
+                      {status === FestivalStatus.PREPARING && (
+                        <PublishFestival festival={festival} festivals={session.festivals} />
+                      )}
+                    </TableCell>
+                  )}
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </Panel>

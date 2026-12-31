@@ -1,4 +1,4 @@
-# 開発とCIで使うDB。本番では使わない。
+# 開発とCIで使うDBなど。本番では使わない。
 name: denpafest-admin
 services:
   postgres:
@@ -18,5 +18,17 @@ services:
       interval: 1s
       timeout: 3s
       retries: 60
+  # 同期を手元で試すための、R2の代わり。mise run storage:up で起動する。
+  rustfs:
+    image: rustfs/rustfs:1.1.0
+    profiles: [storage]
+    environment:
+      RUSTFS_ACCESS_KEY: denpafest
+      RUSTFS_SECRET_KEY: denpafest-development
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - rustfs:/data
 volumes:
   postgres19:
+  rustfs:

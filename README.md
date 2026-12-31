@@ -24,9 +24,23 @@ mise run dev
 | `mise run db:seed` | 開発用の年度を作り、実行委員のパスワードを表示 |
 | `mise run db:generate` | モデルの変更からマイグレーションを作成 |
 | `mise run db:migrate` | マイグレーションを適用（サーバーの起動時にも適用される） |
+| `mise run storage:up` | 同期を試すための保存先を起動 |
 | `mise run check` | 整形、静的検査、テスト。CIと同じ |
 | `mise run fmt` | コードを整形 |
 | `mise run build` | 本番用にビルド |
+
+## 同期を手元で試す
+
+`mise run storage:up` で、R2の代わりになる保存先（RustFS）を起動する。「年度」の画面で年度を公開し、「同期」の画面で同期先を次のように設定する。
+
+| 項目 | 値 |
+| --- | --- |
+| エンドポイント | `http://127.0.0.1:9000` |
+| バケット | `dev` |
+| アクセスキーID | `denpafest` |
+| シークレットアクセスキー | `denpafest-development` |
+
+本物のR2で試すときは、公開用とは別のバケットと、そのバケットだけを読み書きできる鍵を使う。
 
 ## 構成
 
@@ -43,7 +57,7 @@ deploy/     コンテナと開発用DB
 | 環境変数 | 内容 |
 | --- | --- |
 | `DATABASE_URL` | PostgreSQLの接続先。必須 |
-| `SECRET_KEY` | パスワードを守る鍵。必須。`openssl rand -base64 32` で作る。変えると、発行済みのパスワードがすべて使えなくなる |
+| `SECRET_KEY` | パスワードと同期先の鍵を守る鍵。必須。`openssl rand -base64 32` で作る。変えると、発行済みのパスワードがすべて使えなくなり、同期先の鍵も入れ直しになる |
 | `LISTEN_ADDR` | 待ち受けるアドレス。既定は `127.0.0.1:8080`。`mise run dev` とコンテナでは `0.0.0.0:8080` |
 | `STATIC_DIR` | ビルドした画面の場所。指定するとサーバーが画面も配信する |
 | `TRUST_FORWARDED_FOR` | `true` にすると、接続元を `X-Forwarded-For` から読む。必ずリバースプロキシを通る場合だけ使う |

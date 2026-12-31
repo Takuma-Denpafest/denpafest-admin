@@ -2,6 +2,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use denpafest_admin::{
+    change::Actor,
     config::{Cli, Command},
     db, festival, http,
 };
@@ -40,7 +41,16 @@ async fn run(Cli { config, command }: Cli) -> anyhow::Result<()> {
             name,
         } => {
             let (db, secret) = (&mut db, &config.secret_key);
-            festival::create(db, secret, Uuid::now_v7(), year, edition, &name).await?;
+            festival::create(
+                db,
+                secret,
+                Uuid::now_v7(),
+                year,
+                edition,
+                &name,
+                &Actor::default(),
+            )
+            .await?;
             println!("{}", festival::admin_password(db, secret).await?);
         }
         Command::AdminPassword => {

@@ -1,6 +1,6 @@
-use std::time::Duration;
+use std::{borrow::Cow, time::Duration};
 
-use connectrpc::{ConnectError, ErrorDetail};
+use connectrpc::{ConnectError, ErrorCode, ErrorDetail};
 
 use crate::proto::denpafest::admin::v1::{ErrorInfo, ErrorReason};
 
@@ -22,13 +22,30 @@ pub enum AppError {
     /// 入力の誤り。`field` はprotoの項目名
     #[error("invalid input: {field}")]
     InvalidInput {
-        field: &'static str,
+        field: Cow<'static, str>,
         reason: ErrorReason,
     },
+    #[error("saved by someone else first")]
+    Conflict,
+    /// 使っているデータがあるので消せない
+    #[error("still in use")]
+    InUse { used_by: Vec<String> },
+    /// 参照先がない。`name` は最後に使われていた名前
+    #[error("missing reference: {field}")]
+    MissingReference { field: String, name: Option<String> },
     #[error("database operation failed")]
     Db(#[from] toasty::Error),
     #[error("internal error")]
     Internal(#[from] anyhow::Error),
+}
+
+impl AppError {
+    pub fn invalid(field: impl Into<Cow<'static, str>>, reason: ErrorReason) -> Self {
+        Self::InvalidInput {
+            field: field.into(),
+            reason,
+        }
+    }
 }
 
 impl From<AppError> for ConnectError {
@@ -59,7 +76,24 @@ impl From<AppError> for ConnectError {
             AppError::InvalidInput { field, reason } => Self::invalid_argument(message)
                 .with_detail(detail(&ErrorInfo {
                     reason: reason.into(),
-                    field: field.to_owned(),
+                    field: field.into_owned(),
+                    ..Default::default()
+                })),
+            AppError::Conflict => {
+                Self::new(ErrorCode::Aborted, message).with_detail(info(ErrorReason::Conflict))
+            }
+            AppError::InUse { used_by } => {
+                Self::failed_precondition(message).with_detail(detail(&ErrorInfo {
+                    reason: ErrorReason::InUse.into(),
+                    related: used_by,
+                    ..Default::default()
+                }))
+            }
+            AppError::MissingReference { field, name } => Self::failed_precondition(message)
+                .with_detail(detail(&ErrorInfo {
+                    reason: ErrorReason::MissingReference.into(),
+                    field,
+                    related: name.into_iter().collect(),
                     ..Default::default()
                 })),
             // 詳細はログにだけ残し、応答には含めない。
@@ -92,7 +126,9 @@ fn detail(info: &ErrorInfo) -> ErrorDetail {
 
 /// 待てば直る見込みのある、接続の失敗か。
 fn is_connection_failure(error: &toasty::Error) -> bool {
-    if error.is_connection_lost() || error.is_connection_pool() {
+    // やり直しても続いた競合も、待てば直る。
+    if error.is_connection_lost() || error.is_connection_pool() || error.is_serialization_failure()
+    {
         return true;
     }
     let mut source = std::error::Error::source(error);

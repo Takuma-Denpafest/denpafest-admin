@@ -10,6 +10,7 @@ test("理由ごとの文章と、該当する項目を返す", () => {
   expect(describeError(error)).toEqual({
     message: "入力してください。",
     field: "name",
+    reason: ErrorReason.REQUIRED,
     notLoggedIn: false,
   });
 });

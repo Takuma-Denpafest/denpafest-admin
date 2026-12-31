@@ -3,6 +3,7 @@ use denpafest_admin::{
     model::{Festival, FestivalStatus},
 };
 use http::StatusCode;
+use jiff::Timestamp;
 use serde_json::json;
 use toasty::Db;
 use uuid::Uuid;
@@ -20,6 +21,7 @@ async fn add_festival(db: &mut Db, year: i32, status: FestivalStatus) {
         edition: 1,
         name: format!("テスト{year}"),
         status: status,
+        changed_at: Timestamp::now(),
     })
     .exec(db)
     .await

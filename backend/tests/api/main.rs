@@ -6,6 +6,8 @@
     reason = "テストの準備の失敗は、その場で止めてよい"
 )]
 
+mod audit;
+mod booth;
 mod festival;
 mod login;
 mod status;

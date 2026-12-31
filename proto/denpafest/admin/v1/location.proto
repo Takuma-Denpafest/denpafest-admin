@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/options.proto";
+
+// 場所
+service LocationService {
+  // 場所を表示順に返す。
+  rpc ListLocations(ListLocationsRequest) returns (ListLocationsResponse) {
+    option (access).action = "listLocations";
+  }
+  // 場所を末尾に加える。同じIDで送り直しても1つしか作らない。
+  rpc CreateLocation(CreateLocationRequest) returns (CreateLocationResponse) {
+    option (access).action = "createLocation";
+  }
+  rpc UpdateLocation(UpdateLocationRequest) returns (UpdateLocationResponse) {
+    option (access).action = "editLocation";
+  }
+  // 使用中の場所は削除できない。
+  rpc DeleteLocation(DeleteLocationRequest) returns (DeleteLocationResponse) {
+    option (access).action = "deleteLocation";
+  }
+  // 表示順を変える。
+  rpc ReorderLocations(ReorderLocationsRequest) returns (ReorderLocationsResponse) {
+    option (access).action = "reorderLocations";
+  }
+}
+
+message LocationContent {
+  string name = 1;
+}
+
+message ListLocationsRequest {}
+
+message ListLocationsResponse {
+  message Item {
+    string id = 1;
+    uint64 version = 2;
+    LocationContent content = 3;
+  }
+  repeated Item items = 1;
+}
+
+message CreateLocationRequest {
+  // 画面側で作るUUID
+  string id = 1;
+  LocationContent content = 2;
+}
+
+message CreateLocationResponse {}
+
+message UpdateLocationRequest {
+  string id = 1;
+  uint64 version = 2;
+  LocationContent content = 3;
+}
+
+message UpdateLocationResponse {}
+
+message DeleteLocationRequest {
+  string id = 1;
+  uint64 version = 2;
+}
+
+message DeleteLocationResponse {}
+
+message ReorderLocationsRequest {
+  // 年度のすべての場所を、新しい順に並べたもの
+  repeated string ids = 1;
+}
+
+message ReorderLocationsResponse {}

@@ -19,6 +19,14 @@ service OrganizationService {
   rpc CreateOrganization(CreateOrganizationRequest) returns (CreateOrganizationResponse) {
     option (access).action = "createOrganization";
   }
+  // 種類を変えられるのは実行委員だけ。
+  rpc UpdateOrganization(UpdateOrganizationRequest) returns (UpdateOrganizationResponse) {
+    option (access).action = "editOrganization";
+  }
+  // 団体とパスワードを削除する。出展のある団体は削除できない。
+  rpc DeleteOrganization(DeleteOrganizationRequest) returns (DeleteOrganizationResponse) {
+    option (access).action = "deleteOrganization";
+  }
 }
 
 enum OrganizationType {
@@ -39,6 +47,11 @@ message Organization {
   OrganizationType type = 3;
 }
 
+message OrganizationContent {
+  string name = 1;
+  OrganizationType type = 2;
+}
+
 message ListOrganizationsRequest {}
 
 message ListOrganizationsResponse {
@@ -55,7 +68,11 @@ message GetOrganizationRequest {
 }
 
 message GetOrganizationResponse {
-  Organization organization = 1;
+  uint64 version = 1;
+  OrganizationContent content = 2;
+  bool can_edit = 3;
+  bool can_change_type = 4;
+  bool can_delete = 5;
 }
 
 message CreateOrganizationRequest {
@@ -70,3 +87,18 @@ message CreateOrganizationResponse {
   Organization organization = 1;
   string password = 2;
 }
+
+message UpdateOrganizationRequest {
+  string id = 1;
+  uint64 version = 2;
+  OrganizationContent content = 3;
+}
+
+message UpdateOrganizationResponse {}
+
+message DeleteOrganizationRequest {
+  string id = 1;
+  uint64 version = 2;
+}
+
+message DeleteOrganizationResponse {}

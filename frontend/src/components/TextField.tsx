@@ -18,7 +18,7 @@ export function TextField({ id, label, error, onChange, ...input }: Props) {
         {...input}
         id={id}
         onChange={(event) => onChange(event.target.value)}
-        aria-invalid={!!error}
+        aria-invalid={!!error || input["aria-invalid"]}
         aria-describedby={error ? `${id}-error` : undefined}
       />
       {error && <FieldError id={`${id}-error`}>{error}</FieldError>}

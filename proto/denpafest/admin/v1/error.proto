@@ -25,13 +25,27 @@ enum ErrorReason {
   ERROR_REASON_INVALID_VALUE = 9;
   // 同じ値のデータがすでにある
   ERROR_REASON_ALREADY_EXISTS = 10;
+  // ほかの人が先に保存した
+  ERROR_REASON_CONFLICT = 11;
+  // 使っているデータがあるので消せない
+  ERROR_REASON_IN_USE = 12;
+  // 参照先のデータがすでに消えている
+  ERROR_REASON_MISSING_REFERENCE = 13;
+  // 終わりの時刻が、始まりより後になっていない
+  ERROR_REASON_ENDS_BEFORE_START = 14;
+  // 開催年と違う年の日付
+  ERROR_REASON_OUTSIDE_FESTIVAL_YEAR = 15;
+  // 開催日の開場時間からはみ出している
+  ERROR_REASON_OUTSIDE_OPENING_HOURS = 16;
 }
 
 // ConnectのエラーのdetailsにAPIが必ず1つ入れる。
 message ErrorInfo {
   ErrorReason reason = 1;
-  // 入力の誤りのとき、該当する項目の名前
+  // 入力の誤りのとき、該当する項目の名前。くり返しの中は sessions.0.ends_at のように書く
   string field = 2;
   // 待てば試せるとき、待つ秒数
   uint32 retry_after_seconds = 3;
+  // 使っているデータ、または消えている参照先の名前
+  repeated string related = 4;
 }

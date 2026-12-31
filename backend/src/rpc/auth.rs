@@ -6,20 +6,22 @@ use std::{
 use connectrpc::{RequestContext, Response, ServiceRequest, ServiceResult};
 use http::header::SET_COOKIE;
 use jiff::{SignedDuration, Timestamp};
-use toasty::Db;
 use uuid::Uuid;
 
 use crate::{
-    access::{Access, SESSION_COOKIE, open_organizations, session_token},
+    access::{
+        Access, SESSION_COOKIE, open_organizations, request_id, select_default, session_token,
+    },
+    change::{Actor, Record, record},
     error::AppError,
     http::ClientIp,
     login_limiter::LoginLimiter,
-    model::{Credential, LoginSession},
+    model::{AuditAction, Credential, EntityType, LoginSession},
     proto::denpafest::admin::v1::{
         AuthService, GetSessionRequest, GetSessionResponse, LoginRequest, LoginResponse,
         LogoutRequest, LogoutResponse,
     },
-    secret::{SecretKey, generate_session_token, hash_session_token},
+    secret::{generate_session_token, hash_session_token},
 };
 
 /// ログインが切れるまでの時間
@@ -27,42 +29,49 @@ const SESSION_LIFETIME: SignedDuration = SignedDuration::from_hours(24 * 7);
 
 pub struct Auth {
     access: Access,
-    secret: SecretKey,
     limiter: LoginLimiter,
 }
 
 impl Auth {
-    pub fn new(access: Access, secret: SecretKey) -> Self {
+    pub fn new(access: Access) -> Self {
         Self {
             access,
-            secret,
             limiter: LoginLimiter::default(),
         }
     }
 
     /// ログインし、Cookieに入れる値を返す。
-    async fn log_in(&self, db: &mut Db, ip: IpAddr, password: &str) -> Result<String, AppError> {
+    async fn log_in(&self, ctx: &RequestContext, password: &str) -> Result<String, AppError> {
+        let mut db = self.access.public(ctx)?;
+        let db = &mut db;
+        let ip = ctx
+            .extensions()
+            .get::<ClientIp>()
+            .map_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED), |ip| ip.0);
         if let Some(retry_after) = self.limiter.blocked_for(ip, Instant::now()) {
             return Err(AppError::TooManyLoginAttempts { retry_after });
         }
-        let credential = Credential::filter_by_password_hmac(self.secret.password_hmac(password)?)
-            .first()
-            .exec(db)
-            .await?;
-        let credential = match credential {
-            Some(credential) if !open_organizations(db, credential.id).await?.is_empty() => {
-                credential
-            }
-            _ => {
-                self.limiter.record_failure(ip, Instant::now());
-                return Err(AppError::InvalidPassword);
-            }
+        let credential =
+            Credential::filter_by_password_hmac(self.access.secret().password_hmac(password)?)
+                .first()
+                .exec(db)
+                .await?;
+        let mut organizations = match &credential {
+            Some(credential) => open_organizations(db, credential.id).await?,
+            None => Vec::new(),
         };
+        let (Some(credential), Some(selected)) = (credential, select_default(&organizations))
+        else {
+            self.limiter.record_failure(ip, Instant::now());
+            return Err(AppError::InvalidPassword);
+        };
+        let organization = organizations.swap_remove(selected);
 
         let now = Timestamp::now();
+        let mut tx = db.transaction().await?;
         LoginSession::filter(LoginSession::fields().expires_at().le(now))
             .delete()
-            .exec(db)
+            .exec(&mut tx)
             .await?;
         let (token, token_hash) = generate_session_token();
         toasty::create!(LoginSession {
@@ -72,8 +81,16 @@ impl Auth {
             token_hash: token_hash,
             expires_at: now + SESSION_LIFETIME,
         })
-        .exec(db)
+        .exec(&mut tx)
         .await?;
+        let (id, name) = (organization.id, organization.name);
+        let login = Record::event(AuditAction::Login, EntityType::Organization, id, &name);
+        let actor = Actor {
+            organization: Some((id, name.clone())),
+            request_id: request_id(ctx),
+        };
+        record(&mut tx, &actor, organization.festival_id, login).await?;
+        tx.commit().await?;
         Ok(token)
     }
 }
@@ -93,12 +110,7 @@ impl AuthService for Auth {
         ctx: RequestContext,
         req: ServiceRequest<'_, LoginRequest>,
     ) -> ServiceResult<LoginResponse> {
-        let mut db = self.access.public(&ctx)?;
-        let ip = ctx
-            .extensions()
-            .get::<ClientIp>()
-            .map_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED), |ip| ip.0);
-        let token = self.log_in(&mut db, ip, req.password).await?;
+        let token = self.log_in(&ctx, req.password).await?;
         Ok(Response::new(LoginResponse::default())
             .with_header(SET_COOKIE, cookie(&token, SESSION_LIFETIME.as_secs())))
     }
@@ -133,6 +145,8 @@ impl AuthService for Auth {
                 .access
                 .can_on_festival(&principal, "listOrganizations")?,
             can_create_festival: self.access.can_on_festival(&principal, "createFestival")?,
+            can_edit_festival: self.access.can_on_festival(&principal, "createLocation")?,
+            can_view_audit_logs: self.access.can_on_festival(&principal, "viewAuditLogs")?,
             ..Default::default()
         })
     }

@@ -8,6 +8,10 @@ when { principal.isAdmin };
 permit (principal, action in Action::"useOwnData", resource)
 when { resource in principal };
 
+// 団体は、自分の年度の開催日と場所を見られる
+permit (principal, action in Action::"viewOwnFestival", resource)
+when { principal.festival == resource };
+
 // 確定した年度は、実行委員も変更できない
 @reason("festival_locked")
 forbid (principal, action in Action::"change", resource is Festival)

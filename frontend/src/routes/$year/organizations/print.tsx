@@ -45,13 +45,13 @@ function PrintPasswords() {
       )}
       {items?.length === 0 && (
         <p>
-          配布する団体がまだありません。
+          配布する団体がまだありません。先に登録してください。
           <Link
             from={Route.fullPath}
-            to="/$year/organizations/new"
+            to="/$year/organizations"
             className="underline underline-offset-4"
           >
-            団体を登録
+            団体の一覧
           </Link>
         </p>
       )}

@@ -1,3 +1,4 @@
+use jiff::Timestamp;
 use uuid::Uuid;
 
 /// 年度ごとの電波祭。すべてのデータはどれか1つの年度に属する。
@@ -20,7 +21,12 @@ pub struct Festival {
     pub greeting_principal: Option<String>,
     pub status: FestivalStatus,
 
-    /// 同時編集の検出に使う版番号
+    /// 年度のデータを最後に変更した時刻
+    pub changed_at: Timestamp,
+
+    /// 年度のデータを変更するたびに増える番号。変更したデータの版番号にも使う。
+    ///
+    /// データごとに1から数えると、削除して戻したときに前と同じ番号になってしまう。
     #[version]
     pub version: u64,
 }

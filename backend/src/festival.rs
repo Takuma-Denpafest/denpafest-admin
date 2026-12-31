@@ -1,13 +1,18 @@
 //! 年度の作成。RPCとコマンドの両方から使う。
 
 use anyhow::Context;
+use jiff::Timestamp;
 use toasty::Db;
 use uuid::Uuid;
 
 use crate::{
+    change::{Actor, Record, record},
     credential,
     error::AppError,
-    model::{Credential, Festival, FestivalStatus, Organization, OrganizationType},
+    model::{
+        AuditAction, Credential, EntityType, Festival, FestivalStatus, Organization,
+        OrganizationType,
+    },
     proto::denpafest::admin::v1::ErrorReason,
     secret::SecretKey,
 };
@@ -22,8 +27,9 @@ pub async fn create(
     year: i32,
     edition: i32,
     name: &str,
+    actor: &Actor,
 ) -> Result<Festival, AppError> {
-    let invalid = |field, reason| Err(AppError::InvalidInput { field, reason });
+    let invalid = |field: &'static str, reason| Err(AppError::invalid(field, reason));
     if let Some(existing) = Festival::filter_by_id(id).first().exec(db).await? {
         // 応答が届かずに送り直した場合。作成済みの内容を返す。
         let same = existing.year == year && existing.edition == edition && existing.name == name;
@@ -34,7 +40,7 @@ pub async fn create(
         };
     }
 
-    match insert(db, secret, id, year, edition, name).await {
+    match insert(db, secret, id, year, edition, name, actor).await {
         // 同じ年を同時に作った場合も含めて、一意制約で見つける。
         Err(AppError::Db(_)) if year_exists(db, year).await? => {
             invalid("year", ErrorReason::AlreadyExists)
@@ -50,6 +56,7 @@ async fn insert(
     year: i32,
     edition: i32,
     name: &str,
+    actor: &Actor,
 ) -> Result<Festival, AppError> {
     let mut tx = db.transaction().await?;
     let festival = toasty::create!(Festival {
@@ -58,6 +65,7 @@ async fn insert(
         edition: edition,
         name: name,
         status: FestivalStatus::Preparing,
+        changed_at: Timestamp::now(),
     })
     .exec(&mut tx)
     .await?;
@@ -66,6 +74,7 @@ async fn insert(
         None => credential::issue(&mut tx, secret).await?.0,
     };
     toasty::create!(Organization {
+        version: festival.version,
         id: Uuid::now_v7(),
         festival_id: id,
         credential_id: credential_id,
@@ -74,6 +83,8 @@ async fn insert(
     })
     .exec(&mut tx)
     .await?;
+    let created = Record::event(AuditAction::Create, EntityType::Festival, id, name);
+    record(&mut tx, actor, id, created).await?;
     tx.commit().await?;
     Ok(festival)
 }

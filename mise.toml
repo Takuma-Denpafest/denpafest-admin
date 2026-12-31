@@ -1,6 +1,7 @@
 min_version = "2026.12.0"
 
 [tools]
+# 版を変えるときは rust-toolchain.toml と deploy/Dockerfile も変える。
 rust = { version = "1.101.0", profile = "minimal", components = "clippy,rustfmt" }
 node = "26.15.1"
 pnpm = "12.31.0"

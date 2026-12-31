@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use jiff::civil::Time;
 use serde::{Deserialize, Serialize};
@@ -128,17 +128,26 @@ impl BoothContent {
                 return Err(change.missing("location_id".to_owned(), id).await);
             }
         }
-        let days: HashSet<_> = FestivalDay::filter_by_festival_id(change.festival_id)
+        let days: HashMap<_, _> = FestivalDay::filter_by_festival_id(change.festival_id)
             .exec(&mut change.tx)
             .await?
             .into_iter()
-            .map(|day| day.id)
+            .map(|day| (day.id, day))
             .collect();
         for (i, session) in self.sessions.iter().enumerate() {
-            if !days.contains(&session.festival_day_id) {
+            let Some(day) = days.get(&session.festival_day_id) else {
                 let field = format!("sessions.{i}.festival_day_id");
                 return Err(change.missing(field, session.festival_day_id).await);
-            }
+            };
+            let outside = if session.starts_at < day.opens_at {
+                "starts_at"
+            } else if session.ends_at > day.closes_at {
+                "ends_at"
+            } else {
+                continue;
+            };
+            let field = format!("sessions.{i}.{outside}");
+            return Err(AppError::invalid(field, ErrorReason::OutsideOpeningHours));
         }
         Ok(())
     }

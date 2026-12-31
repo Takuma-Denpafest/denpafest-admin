@@ -63,6 +63,9 @@ export function SessionRows({ rows, onChange, error }: Props) {
                   label="開始"
                   type="time"
                   required
+                  min={day?.opensAt}
+                  max={day?.closesAt}
+                  aria-invalid={!!outside && row.startsAt < day.opensAt}
                   value={row.startsAt}
                   onChange={(startsAt) => update(row.key, { startsAt })}
                 />
@@ -73,7 +76,9 @@ export function SessionRows({ rows, onChange, error }: Props) {
                   label="終了"
                   type="time"
                   required
-                  aria-invalid={!!failed}
+                  min={day?.opensAt}
+                  max={day?.closesAt}
+                  aria-invalid={outside ? row.endsAt > day.closesAt : !!failed}
                   value={row.endsAt}
                   onChange={(endsAt) => update(row.key, { endsAt })}
                 />
@@ -88,11 +93,12 @@ export function SessionRows({ rows, onChange, error }: Props) {
                 <XIcon />
               </Button>
             </div>
-            {failed && <FieldError>{failed.message}</FieldError>}
-            {outside && (
-              <p className="text-sm text-muted-foreground">
-                開場時間（{day.opensAt}〜{day.closesAt}）からはみ出しています。
-              </p>
+            {outside ? (
+              <FieldError>
+                開場時間（{day.opensAt}〜{day.closesAt}）の中にしてください。
+              </FieldError>
+            ) : (
+              failed && <FieldError>{failed.message}</FieldError>
             )}
           </div>
         );

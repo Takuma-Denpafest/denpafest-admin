@@ -150,6 +150,29 @@ async fn a_draft_is_filled_in_and_published() {
 }
 
 #[tokio::test]
+async fn sessions_must_fit_in_the_opening_hours() {
+    let s = setup().await;
+    // 開場は10:00から16:00まで。下書きでも、実行委員でも保存できない。
+    for client in [&s.member, &s.admin] {
+        for (from, to, field) in [
+            ("09:59", "12:00", "starts_at"),
+            ("12:00", "16:01", "ends_at"),
+        ] {
+            let sessions = json!([{ "festivalDayId": s.day, "startsAt": from, "endsAt": to }]);
+            let reply = save(client, &s.booth, json!({ "sessions": sessions })).await;
+            assert_eq!(reply.code(), "invalid_argument");
+            assert_eq!(info(&reply).reason, ErrorReason::OutsideOpeningHours);
+            assert_eq!(info(&reply).field, format!("sessions.0.{field}"));
+        }
+    }
+    let sessions = json!([{ "festivalDayId": s.day, "startsAt": "10:00", "endsAt": "16:00" }]);
+    save(&s.member, &s.booth, json!({ "sessions": sessions }))
+        .await
+        .ok();
+    s.test_db.drop().await;
+}
+
+#[tokio::test]
 async fn sessions_are_listed_by_date() {
     let s = setup().await;
     // IDの順とは逆の日付にしておく。

@@ -30,6 +30,7 @@ const messages: Record<ErrorReason, (info: ErrorInfo) => string> = {
   [ErrorReason.MISSING_REFERENCE]: (info) =>
     `使っていた${quote(info.related)}が削除されています。ほかのものを選ぶか、先に元に戻してください。`,
   [ErrorReason.ENDS_BEFORE_START]: () => "開始より後の時刻にしてください。",
+  [ErrorReason.OUTSIDE_OPENING_HOURS]: () => "開場時間の中にしてください。",
   [ErrorReason.OUTSIDE_FESTIVAL_YEAR]: () => "この年度の日付にしてください。",
 };
 

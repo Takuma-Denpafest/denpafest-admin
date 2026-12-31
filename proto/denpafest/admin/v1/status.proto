@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+// アプリの動作状況
+service StatusService {
+  // サーバーとDBが使える状態かを返す。DBにつながらないときは unavailable になる。
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  // サーバーの版
+  string server_version = 1;
+  // 公開中の年度。まだなければ空
+  optional PublishedFestival published_festival = 2;
+}
+
+// 公開中の年度
+message PublishedFestival {
+  // 開催年
+  int32 year = 1;
+  // 名称
+  string name = 2;
+}

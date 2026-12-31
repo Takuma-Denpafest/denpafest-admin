@@ -1,0 +1,91 @@
+min_version = "2026.12.0"
+
+[tools]
+rust = { version = "1.101.0", profile = "minimal", components = "clippy,rustfmt" }
+node = "26.15.1"
+pnpm = "12.31.0"
+"npm:@bufbuild/buf" = "1.76.0"
+"cargo:toasty-cli" = "0.12.0"
+
+[env]
+# 開発用DB（deploy/compose.yaml）。mise.local.toml で上書きできる。
+DATABASE_URL = "postgres://denpafest:denpafest@127.0.0.1:54329/denpafest"
+
+[tasks.setup]
+description = "画面の依存パッケージを入れる"
+dir = "frontend"
+run = "pnpm install --frozen-lockfile"
+sources = ["package.json", "pnpm-lock.yaml"]
+outputs = ["node_modules/.modules.yaml"]
+
+[tasks.gen]
+description = "protoからTypeScriptのコードを生成（Rustはcargoのビルド時に生成）"
+depends = ["setup"]
+run = "buf generate"
+sources = ["proto/**/*.proto", "proto/buf.yaml", "buf.gen.yaml"]
+outputs = ["frontend/src/gen/**/*.ts"]
+
+[tasks.dev]
+description = "開発用DB、サーバー、画面をまとめて起動"
+depends = ["dev:server", "dev:web"]
+
+[tasks."dev:server"]
+description = "サーバーを起動 (http://localhost:8080)"
+depends = ["db:up"]
+run = "cargo run -p denpafest-admin"
+
+[tasks."dev:web"]
+description = "画面を起動 (http://localhost:5173)"
+depends = ["gen"]
+dir = "frontend"
+run = "pnpm dev"
+
+[tasks."db:up"]
+description = "開発用DBを起動"
+run = "docker compose -f deploy/compose.yaml up -d --wait"
+
+[tasks."db:down"]
+description = "開発用DBを停止（データは残る）"
+run = "docker compose -f deploy/compose.yaml down"
+
+[tasks."db:generate"]
+description = "モデルの変更からマイグレーションを作成"
+run = "toasty -p denpafest-admin migrate generate"
+
+[tasks."db:migrate"]
+description = "マイグレーションを適用"
+depends = ["db:up"]
+run = "cargo run -p denpafest-admin -- migrate"
+
+[tasks.fmt]
+description = "コードを整形"
+depends = ["setup"]
+run = ["cargo fmt --all", "buf format proto -w", "cd frontend && pnpm run fmt"]
+
+[tasks.build]
+description = "本番用の画面とサーバーをビルド"
+depends = ["gen"]
+run = ["cd frontend && pnpm run build", "cargo build --release --locked"]
+
+[tasks.check]
+description = "整形、静的検査、テスト"
+depends = ["check:proto", "check:rust", "check:web"]
+
+[tasks."check:proto"]
+description = "protoの検査"
+run = ["buf format proto --diff --exit-code", "buf lint proto"]
+
+[tasks."check:rust"]
+description = "サーバーの検査とテスト"
+depends = ["db:up"]
+run = [
+  "cargo fmt --all --check",
+  "cargo clippy --workspace --all-targets --locked -- -D warnings",
+  "cargo test --workspace --locked",
+]
+
+[tasks."check:web"]
+description = "画面の検査とテスト"
+depends = ["gen"]
+dir = "frontend"
+run = ["pnpm run lint", "pnpm run typecheck", "pnpm run test"]

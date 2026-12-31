@@ -1,0 +1,12 @@
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react()],
+  server: {
+    // 開発中もサーバーと同じURLで扱い、Cookieをそのまま使えるようにする。
+    proxy: { "/api": "http://127.0.0.1:8080" },
+  },
+  test: { environment: "jsdom" },
+});

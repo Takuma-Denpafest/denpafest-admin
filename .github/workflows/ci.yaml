@@ -1,0 +1,45 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - uses: Swatinem/rust-cache@v2
+      - run: mise run check
+      - name: モデルとマイグレーションが一致しているか
+        run: |
+          mise run db:generate
+          test -z "$(git status --porcelain backend/toasty)"
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f deploy/Dockerfile -t denpafest-admin .
+      - name: コンテナが起動してAPIと画面を返すか
+        run: |
+          docker compose -f deploy/compose.yaml up -d --wait
+          docker run -d --name app --network host \
+            -e DATABASE_URL=postgres://denpafest:denpafest@127.0.0.1:54329/denpafest \
+            denpafest-admin
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
+            -H 'content-type: application/json' -d '{}' \
+            http://127.0.0.1:8080/api/denpafest.admin.v1.StatusService/GetStatus
+          curl --fail --silent --show-error http://127.0.0.1:8080/ | grep '<div id="root">'
+      - if: failure()
+        run: docker logs app

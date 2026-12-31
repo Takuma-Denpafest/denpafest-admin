@@ -23,6 +23,7 @@ RUN cargo build --release --locked
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=server /app/target/release/denpafest-admin /usr/local/bin/denpafest-admin
 COPY --from=web /app/frontend/dist /srv/web
+# コンテナの外（KubernetesのService）から届くように、コンテナ内の全アドレスで待ち受ける。
 ENV LISTEN_ADDR=0.0.0.0:8080 STATIC_DIR=/srv/web
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/denpafest-admin"]

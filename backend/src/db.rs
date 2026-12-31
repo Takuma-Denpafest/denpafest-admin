@@ -11,11 +11,11 @@ pub async fn connect(url: &str) -> anyhow::Result<Db> {
         .models(toasty::models!(Festival))
         .connect(url)
         .await
-        .context("DBに接続できません")?;
+        .context("failed to connect to the database")?;
     let report = MIGRATIONS
         .apply(&db)
         .await
-        .context("マイグレーションに失敗しました")?;
-    tracing::info!(applied = report.applied(), "DBの準備ができました");
+        .context("failed to apply migrations")?;
+    tracing::info!(applied = report.applied(), "database is up to date");
     Ok(db)
 }

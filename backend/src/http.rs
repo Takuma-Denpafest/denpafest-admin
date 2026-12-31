@@ -15,8 +15,8 @@ use crate::{config::Config, rpc};
 pub async fn serve(config: &Config, db: Db) -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(config.listen_addr)
         .await
-        .with_context(|| format!("{} で待ち受けできません", config.listen_addr))?;
-    tracing::info!("http://{} で起動しました", config.listen_addr);
+        .with_context(|| format!("failed to listen on {}", config.listen_addr))?;
+    tracing::info!("listening on http://{}", config.listen_addr);
     axum::serve(listener, app(db, config.static_dir.as_deref()))
         .with_graceful_shutdown(shutdown())
         .await?;
@@ -62,7 +62,7 @@ async fn shutdown() {
                 signal.recv().await;
             }
             Err(error) => {
-                tracing::warn!(%error, "SIGTERMを受け取れません");
+                tracing::warn!(%error, "cannot listen for SIGTERM");
                 std::future::pending::<()>().await;
             }
         }

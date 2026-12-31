@@ -3,7 +3,7 @@ use connectrpc::ConnectError;
 /// 各処理が返すエラー。Connectのコードへの変換はこのファイルだけで行う。
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
-    #[error("DBの処理に失敗しました")]
+    #[error("database operation failed")]
     Db(#[from] toasty::Error),
 }
 
@@ -12,11 +12,11 @@ impl From<AppError> for ConnectError {
         match error {
             // 詳細はログにだけ残し、応答には含めない。
             AppError::Db(source) if is_connection_failure(&source) => {
-                tracing::error!(error = %source, "DBにつながりません");
+                tracing::error!(error = %source, "database unavailable");
                 Self::unavailable("database unavailable")
             }
             AppError::Db(source) => {
-                tracing::error!(error = %source, "DBの処理に失敗しました");
+                tracing::error!(error = %source, "database operation failed");
                 Self::internal("internal error")
             }
         }

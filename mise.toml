@@ -33,6 +33,7 @@ depends = ["dev:server", "dev:web"]
 [tasks."dev:server"]
 description = "サーバーを起動 (http://localhost:8080)"
 depends = ["db:up"]
+env = { LISTEN_ADDR = "0.0.0.0:8080" }
 run = "cargo run -p denpafest-admin"
 
 [tasks."dev:web"]

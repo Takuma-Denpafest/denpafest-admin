@@ -14,7 +14,7 @@ async fn main() -> ExitCode {
     match run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            tracing::error!("起動または実行に失敗しました: {error:#}");
+            tracing::error!("command failed: {error:#}");
             ExitCode::FAILURE
         }
     }
@@ -29,6 +29,6 @@ async fn run() -> anyhow::Result<()> {
     match command.as_deref() {
         None | Some("serve") => http::serve(&config, db).await,
         Some("migrate") => Ok(()),
-        Some(other) => anyhow::bail!("不明なコマンドです: {other}（serve, migrate）"),
+        Some(other) => anyhow::bail!("unknown command: {other} (expected serve or migrate)"),
     }
 }

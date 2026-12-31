@@ -1,0 +1,975 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "電波祭 公開JSON",
+  "description": "json/<名前>.json は $defs の同名の定義に従う（event と session は共通部品）",
+  "$defs": {
+    "session": {
+      "type": "object",
+      "properties": {
+        "starts_at": {
+          "type": "string",
+          "minLength": 1,
+          "description": "開始日時（日本時間）",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+        },
+        "ends_at": {
+          "type": "string",
+          "minLength": 1,
+          "description": "終了日時（日本時間）",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+        }
+      },
+      "required": [
+        "starts_at",
+        "ends_at"
+      ],
+      "additionalProperties": false
+    },
+    "event": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "管理アプリが発行するID。作成後は変わらない",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "企画名。（1日目）などは付けない"
+        },
+        "org_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "主催団体名"
+        },
+        "org_type": {
+          "type": "string",
+          "enum": [
+            "commercial",
+            "non_commercial",
+            "admin",
+            "no_booth"
+          ],
+          "description": "団体の種類。commercial=営利の出展、non_commercial=非営利の出展、admin=実行委員、no_booth=出展を持たない団体（軽音、吹奏楽など）"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "説明"
+        },
+        "images": {
+          "type": "array",
+          "description": "画像。先頭が代表画像。なければ空配列",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "R2のオブジェクトキー"
+          }
+        },
+        "location_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "locations.jsonのid。未定ならnull"
+        },
+        "sessions": {
+          "type": "array",
+          "description": "開催日時。早い順",
+          "items": {
+            "$ref": "#/$defs/session"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "org_name",
+        "org_type",
+        "description",
+        "images",
+        "location_id",
+        "sessions"
+      ],
+      "additionalProperties": false
+    },
+    "festival": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "description": "スキーマの版"
+        },
+        "generated_at": {
+          "type": "string",
+          "minLength": 1,
+          "description": "出力日時（日本時間）",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+        },
+        "year": {
+          "type": "integer",
+          "description": "開催年"
+        },
+        "edition": {
+          "type": "integer",
+          "description": "第何回か。「第」「回」は付けない",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "名称"
+        },
+        "theme": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "テーマ"
+        },
+        "theme_description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "テーマの説明"
+        },
+        "greeting_student": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "学生代表の挨拶"
+        },
+        "greeting_principal": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "校長の挨拶"
+        },
+        "days": {
+          "type": "array",
+          "description": "開催日。早い順",
+          "items": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "minLength": 1,
+                "description": "開催日",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "opens_at": {
+                "type": "string",
+                "minLength": 1,
+                "description": "開場日時（日本時間）",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+              },
+              "closes_at": {
+                "type": "string",
+                "minLength": 1,
+                "description": "閉場日時（日本時間）",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+              },
+              "timetable": {
+                "type": "array",
+                "description": "未定なら空配列",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "starts_at": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "開始日時（日本時間）",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "表示名"
+                    },
+                    "color": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "表示色"
+                    }
+                  },
+                  "required": [
+                    "starts_at",
+                    "label",
+                    "color"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "date",
+              "opens_at",
+              "closes_at",
+              "timetable"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "schema_version",
+        "generated_at",
+        "year",
+        "edition",
+        "name",
+        "theme",
+        "theme_description",
+        "greeting_student",
+        "greeting_principal",
+        "days"
+      ],
+      "additionalProperties": false
+    },
+    "locations": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "description": "スキーマの版"
+        },
+        "generated_at": {
+          "type": "string",
+          "minLength": 1,
+          "description": "出力日時（日本時間）",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+        },
+        "locations": {
+          "type": "array",
+          "description": "場所の一覧。表示順",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "管理アプリが発行するID。作成後は変わらない",
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "場所の名前"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "generated_at",
+        "locations"
+      ],
+      "additionalProperties": false
+    },
+    "booths": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "description": "スキーマの版"
+        },
+        "generated_at": {
+          "type": "string",
+          "minLength": 1,
+          "description": "出力日時（日本時間）",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+        },
+        "booths": {
+          "type": "array",
+          "description": "出展の一覧。表示順",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "管理アプリが発行するID。作成後は変わらない",
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "出展名"
+              },
+              "org_name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "団体名"
+              },
+              "org_type": {
+                "type": "string",
+                "enum": [
+                  "commercial",
+                  "non_commercial",
+                  "admin"
+                ],
+                "description": "団体の種類。commercial=営利の出展、non_commercial=非営利の出展、admin=実行委員"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "description": "説明"
+              },
+              "images": {
+                "type": "array",
+                "description": "画像。先頭が代表画像。なければ空配列",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "R2のオブジェクトキー"
+                }
+              },
+              "location_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "description": "locations.jsonのid。未定ならnull"
+              },
+              "sessions": {
+                "type": "array",
+                "description": "営業日時。休業日は入れない",
+                "items": {
+                  "$ref": "#/$defs/session"
+                },
+                "minItems": 1
+              },
+              "menu": {
+                "type": "array",
+                "description": "なければ空配列",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "品名"
+                    },
+                    "price": {
+                      "type": "integer",
+                      "description": "価格（円）",
+                      "minimum": 0
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "description": "説明"
+                    },
+                    "image": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "description": "写真のキー"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "price",
+                    "description",
+                    "image"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "org_name",
+              "org_type",
+              "description",
+              "images",
+              "location_id",
+              "sessions",
+              "menu"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "generated_at",
+        "booths"
+      ],
+      "additionalProperties": false
+    },
+    "events": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "description": "スキーマの版"
+        },
+        "generated_at": {
+          "type": "string",
+          "minLength": 1,
+          "description": "出力日時（日本時間）",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+        },
+        "events": {
+          "type": "array",
+          "description": "最初の開催日時が早い順",
+          "items": {
+            "$ref": "#/$defs/event"
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "generated_at",
+        "events"
+      ],
+      "additionalProperties": false
+    },
+    "karaoke": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "description": "スキーマの版"
+        },
+        "generated_at": {
+          "type": "string",
+          "minLength": 1,
+          "description": "出力日時（日本時間）",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+        },
+        "event": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/event"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "カラオケ大会そのものの情報。未定ならnull"
+        },
+        "entries": {
+          "type": "array",
+          "description": "進行順",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "const": "song"
+                  },
+                  "starts_at": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "開始日時（日本時間）",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+                  },
+                  "ends_at": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "終了日時（日本時間）",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "曲名"
+                  },
+                  "artist": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "アーティスト名"
+                  },
+                  "singers": {
+                    "type": "array",
+                    "description": "1人1要素",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "歌唱者名"
+                    },
+                    "minItems": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "starts_at",
+                  "ends_at",
+                  "title",
+                  "artist",
+                  "singers"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "const": "break"
+                  },
+                  "starts_at": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "開始日時（日本時間）",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+                  },
+                  "ends_at": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "終了日時（日本時間）",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+                  }
+                },
+                "required": [
+                  "type",
+                  "starts_at",
+                  "ends_at"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "generated_at",
+        "event",
+        "entries"
+      ],
+      "additionalProperties": false
+    },
+    "bus": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "description": "スキーマの版"
+        },
+        "generated_at": {
+          "type": "string",
+          "minLength": 1,
+          "description": "出力日時（日本時間）",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+        },
+        "route": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "路線名"
+                },
+                "outbound": {
+                  "type": "object",
+                  "properties": {
+                    "stops": {
+                      "type": "array",
+                      "description": "停留所。通る順",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "停留所名"
+                      },
+                      "minItems": 2
+                    },
+                    "trips": {
+                      "type": "array",
+                      "description": "便。発車が早い順",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "times": {
+                            "type": "array",
+                            "description": "stopsと同じ順、同じ個数",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "発着日時（日本時間）",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+                            }
+                          }
+                        },
+                        "required": [
+                          "times"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "stops",
+                    "trips"
+                  ],
+                  "additionalProperties": false
+                },
+                "inbound": {
+                  "type": "object",
+                  "properties": {
+                    "stops": {
+                      "type": "array",
+                      "description": "停留所。通る順",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "停留所名"
+                      },
+                      "minItems": 2
+                    },
+                    "trips": {
+                      "type": "array",
+                      "description": "便。発車が早い順",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "times": {
+                            "type": "array",
+                            "description": "stopsと同じ順、同じ個数",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "発着日時（日本時間）",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+                            }
+                          }
+                        },
+                        "required": [
+                          "times"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "stops",
+                    "trips"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "name",
+                "outbound",
+                "inbound"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "バスを出さない年はnull"
+        }
+      },
+      "required": [
+        "schema_version",
+        "generated_at",
+        "route"
+      ],
+      "additionalProperties": false
+    },
+    "news": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "description": "スキーマの版"
+        },
+        "generated_at": {
+          "type": "string",
+          "minLength": 1,
+          "description": "出力日時（日本時間）",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+        },
+        "news": {
+          "type": "array",
+          "description": "新しい順",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "管理アプリが発行するID。作成後は変わらない",
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "description": "見出し"
+              },
+              "body": {
+                "type": "string",
+                "minLength": 1,
+                "description": "本文"
+              },
+              "org_name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "発信した団体名"
+              },
+              "important": {
+                "type": "boolean",
+                "description": "重要なお知らせならtrue"
+              },
+              "images": {
+                "type": "array",
+                "description": "画像。先頭が代表画像。なければ空配列",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "R2のオブジェクトキー"
+                }
+              },
+              "created_at": {
+                "type": "string",
+                "minLength": 1,
+                "description": "作成日時（日本時間）",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+              },
+              "updated_at": {
+                "type": "string",
+                "minLength": 1,
+                "description": "更新日時（日本時間）",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "body",
+              "org_name",
+              "important",
+              "images",
+              "created_at",
+              "updated_at"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "generated_at",
+        "news"
+      ],
+      "additionalProperties": false
+    },
+    "sponsors": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1,
+          "description": "スキーマの版"
+        },
+        "generated_at": {
+          "type": "string",
+          "minLength": 1,
+          "description": "出力日時（日本時間）",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+09:00$"
+        },
+        "sponsors": {
+          "type": "array",
+          "description": "表示順",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "管理アプリが発行するID。作成後は変わらない",
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "企業名"
+              },
+              "name_en": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "description": "英語の企業名"
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "description": "企業サイト",
+                "pattern": "^https?://"
+              },
+              "banner": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "description": "バナー画像のキー"
+              },
+              "business": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "description": "事業内容"
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "person": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "description": "話し手の名前"
+                          },
+                          "role": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "description": "肩書き"
+                          },
+                          "photo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "minLength": 1,
+                            "description": "写真のキー"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "role",
+                          "photo"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "catch": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "description": "見出しの一言"
+                      },
+                      "origin": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "description": "原体験"
+                      },
+                      "business_intro": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "description": "事業紹介"
+                      },
+                      "belief": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "description": "大切にしていること"
+                      },
+                      "to_students": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "minLength": 1,
+                        "description": "学生への一言"
+                      }
+                    },
+                    "required": [
+                      "person",
+                      "catch",
+                      "origin",
+                      "business_intro",
+                      "belief",
+                      "to_students"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "何も入力がなければnull。一部だけの入力でもよい"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "name_en",
+              "url",
+              "banner",
+              "business",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "generated_at",
+        "sponsors"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

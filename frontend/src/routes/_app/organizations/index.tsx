@@ -1,0 +1,102 @@
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { useQuery } from "@connectrpc/connect-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ErrorAlert } from "@/components/ErrorAlert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { OrganizationService } from "@/gen/denpafest/admin/v1/organization_pb";
+import { formatDateTime, organizationTypeLabels } from "@/organization/labels";
+
+export const Route = createFileRoute("/_app/organizations/")({
+  validateSearch: (search): { q?: string } =>
+    typeof search.q === "string" && search.q ? { q: search.q } : {},
+  component: OrganizationList,
+});
+
+function OrganizationList() {
+  const { q = "" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const list = useQuery(OrganizationService.method.listOrganizations);
+  const search = (value: string) => navigate({ search: value ? { q: value } : {}, replace: true });
+
+  const items = list.data?.items ?? [];
+  const shown = items.filter(({ organization }) =>
+    organization?.name.toLowerCase().includes(q.trim().toLowerCase()),
+  );
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="mr-auto text-2xl font-semibold">団体</h1>
+        <Link to="/organizations/print" className={buttonVariants({ variant: "outline" })}>
+          パスワードを印刷
+        </Link>
+        <Link to="/organizations/new" className={buttonVariants()}>
+          団体を登録
+        </Link>
+      </div>
+      <Input
+        type="search"
+        aria-label="団体名で検索"
+        placeholder="団体名で検索"
+        className="max-w-xs"
+        value={q}
+        onChange={(event) => search(event.target.value)}
+      />
+      {list.isError && (
+        <ErrorAlert error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} />
+      )}
+      {list.isPending && <Skeleton className="h-64 w-full" />}
+      {list.data && shown.length > 0 && (
+        <Table className="table-fixed">
+          <TableHeader>
+            <TableRow>
+              <TableHead>団体名</TableHead>
+              <TableHead className="w-28">種類</TableHead>
+              <TableHead className="w-48 max-sm:hidden">パスワードの発行</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {shown.map(
+              ({ organization, passwordIssuedAt }) =>
+                organization && (
+                  <TableRow key={organization.id} className="relative">
+                    <TableCell className="truncate" title={organization.name}>
+                      <Link
+                        to="/organizations/$id"
+                        params={{ id: organization.id }}
+                        className="font-medium underline decoration-border underline-offset-4 after:absolute after:inset-0"
+                      >
+                        {organization.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{organizationTypeLabels[organization.type]}</TableCell>
+                    <TableCell className="tabular-nums max-sm:hidden">
+                      {passwordIssuedAt && formatDateTime(timestampDate(passwordIssuedAt))}
+                    </TableCell>
+                  </TableRow>
+                ),
+            )}
+          </TableBody>
+        </Table>
+      )}
+      {list.data && shown.length === 0 && (
+        <div className="flex flex-col items-start gap-3">
+          <p>「{q}」に合う団体はありません。</p>
+          <Button variant="outline" onClick={() => search("")}>
+            検索を解除
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}

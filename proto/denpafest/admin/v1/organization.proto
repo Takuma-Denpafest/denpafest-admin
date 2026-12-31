@@ -1,0 +1,72 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+// 団体
+service OrganizationService {
+  // 年度の団体を名前の順にすべて返す。
+  rpc ListOrganizations(ListOrganizationsRequest) returns (ListOrganizationsResponse) {
+    option (access).action = "listOrganizations";
+  }
+  // 団体を1つ返す。
+  rpc GetOrganization(GetOrganizationRequest) returns (GetOrganizationResponse) {
+    option (access).action = "viewOrganization";
+  }
+  // 団体を登録し、パスワードを発行する。同じIDで送り直しても1つしか登録しない。
+  rpc CreateOrganization(CreateOrganizationRequest) returns (CreateOrganizationResponse) {
+    option (access).action = "createOrganization";
+  }
+}
+
+enum OrganizationType {
+  ORGANIZATION_TYPE_UNSPECIFIED = 0;
+  // 営利の出展
+  ORGANIZATION_TYPE_COMMERCIAL = 1;
+  // 非営利の出展
+  ORGANIZATION_TYPE_NON_COMMERCIAL = 2;
+  // 実行委員
+  ORGANIZATION_TYPE_ADMIN = 3;
+  // 出展を持たない団体
+  ORGANIZATION_TYPE_NO_BOOTH = 4;
+}
+
+message Organization {
+  string id = 1;
+  string name = 2;
+  OrganizationType type = 3;
+}
+
+message ListOrganizationsRequest {}
+
+message ListOrganizationsResponse {
+  message Item {
+    Organization organization = 1;
+    // 今のパスワードを発行した日時
+    google.protobuf.Timestamp password_issued_at = 2;
+  }
+  repeated Item items = 1;
+}
+
+message GetOrganizationRequest {
+  string id = 1;
+}
+
+message GetOrganizationResponse {
+  Organization organization = 1;
+}
+
+message CreateOrganizationRequest {
+  // 画面側で作るUUID
+  string id = 1;
+  string name = 2;
+  // 実行委員は指定できない
+  OrganizationType type = 3;
+}
+
+message CreateOrganizationResponse {
+  Organization organization = 1;
+  string password = 2;
+}

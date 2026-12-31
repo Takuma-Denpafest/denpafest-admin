@@ -1,0 +1,49 @@
+import { Code, ConnectError } from "@connectrpc/connect";
+import { type ErrorInfo, ErrorInfoSchema, ErrorReason } from "@/gen/denpafest/admin/v1/error_pb";
+
+export type ApiError = {
+  message: string;
+  /** 入力の誤りのとき、該当する項目（protoの項目名） */
+  field?: string;
+  notLoggedIn: boolean;
+};
+
+/** 理由を増やしたら、ここに文章を書くまで型検査が通らない。 */
+const messages: Record<ErrorReason, (info: ErrorInfo) => string> = {
+  [ErrorReason.UNSPECIFIED]: () => "処理できませんでした。",
+  [ErrorReason.INVALID_PASSWORD]: () =>
+    "パスワードが違います。配布されたパスワードを確かめてください。",
+  [ErrorReason.NOT_LOGGED_IN]: () => "ログインの期限が切れました。もう一度ログインしてください。",
+  [ErrorReason.TOO_MANY_LOGIN_ATTEMPTS]: (info) =>
+    `ログインの失敗が続いたため、一時的に止めています。${info.retryAfterSeconds}秒後にもう一度試してください。`,
+  [ErrorReason.PERMISSION_DENIED]: () => "この操作をする権限がありません。",
+  [ErrorReason.FESTIVAL_LOCKED]: () => "確定した年度なので、変更できません。",
+  [ErrorReason.NOT_FOUND]: () => "見つかりません。削除された可能性があります。",
+  [ErrorReason.REQUIRED]: () => "入力してください。",
+  [ErrorReason.TOO_LONG]: () => "長すぎます。短くしてください。",
+  [ErrorReason.INVALID_VALUE]: () => "この値は使えません。",
+};
+
+export function describeError(error: unknown): ApiError {
+  const connectError = ConnectError.from(error);
+  const info = connectError.findDetails(ErrorInfoSchema)[0];
+  if (info) {
+    return {
+      message: messages[info.reason](info),
+      field: info.field || undefined,
+      notLoggedIn: info.reason === ErrorReason.NOT_LOGGED_IN,
+    };
+  }
+  if (connectError.code === Code.Internal) {
+    const id = connectError.metadata.get("x-request-id");
+    const suffix = id ? `問い合わせ番号: ${id}` : "";
+    return {
+      message: `サーバーで問題が起きました。実行委員に伝えてください。${suffix}`,
+      notLoggedIn: false,
+    };
+  }
+  return {
+    message: "サーバーにつながりません。時間をおいて再試行してください。",
+    notLoggedIn: false,
+  };
+}

@@ -1,15 +1,67 @@
-use connectrpc::ConnectError;
+use std::time::Duration;
+
+use connectrpc::{ConnectError, ErrorDetail};
+
+use crate::proto::denpafest::admin::v1::{ErrorInfo, ErrorReason};
 
 /// 各処理が返すエラー。Connectのコードへの変換はこのファイルだけで行う。
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
+    #[error("invalid password")]
+    InvalidPassword,
+    #[error("not logged in")]
+    NotLoggedIn,
+    #[error("too many login attempts")]
+    TooManyLoginAttempts { retry_after: Duration },
+    #[error("permission denied")]
+    PermissionDenied,
+    #[error("festival is locked")]
+    FestivalLocked,
+    #[error("not found")]
+    NotFound,
+    /// 入力の誤り。`field` はprotoの項目名
+    #[error("invalid input: {field}")]
+    InvalidInput {
+        field: &'static str,
+        reason: ErrorReason,
+    },
     #[error("database operation failed")]
     Db(#[from] toasty::Error),
+    #[error("internal error")]
+    Internal(#[from] anyhow::Error),
 }
 
 impl From<AppError> for ConnectError {
     fn from(error: AppError) -> Self {
+        let message = error.to_string();
         match error {
+            AppError::InvalidPassword => {
+                Self::unauthenticated(message).with_detail(info(ErrorReason::InvalidPassword))
+            }
+            AppError::NotLoggedIn => {
+                Self::unauthenticated(message).with_detail(info(ErrorReason::NotLoggedIn))
+            }
+            AppError::TooManyLoginAttempts { retry_after } => Self::resource_exhausted(message)
+                .with_detail(detail(&ErrorInfo {
+                    reason: ErrorReason::TooManyLoginAttempts.into(),
+                    // 切り上げて、書いた秒数だけ待てば必ず試せるようにする。
+                    retry_after_seconds: u32::try_from(retry_after.as_secs() + 1)
+                        .unwrap_or(u32::MAX),
+                    ..Default::default()
+                })),
+            AppError::PermissionDenied => {
+                Self::permission_denied(message).with_detail(info(ErrorReason::PermissionDenied))
+            }
+            AppError::FestivalLocked => {
+                Self::failed_precondition(message).with_detail(info(ErrorReason::FestivalLocked))
+            }
+            AppError::NotFound => Self::not_found(message).with_detail(info(ErrorReason::NotFound)),
+            AppError::InvalidInput { field, reason } => Self::invalid_argument(message)
+                .with_detail(detail(&ErrorInfo {
+                    reason: reason.into(),
+                    field: field.to_owned(),
+                    ..Default::default()
+                })),
             // 詳細はログにだけ残し、応答には含めない。
             AppError::Db(source) if is_connection_failure(&source) => {
                 tracing::error!(error = %source, "database unavailable");
@@ -19,8 +71,23 @@ impl From<AppError> for ConnectError {
                 tracing::error!(error = %source, "database operation failed");
                 Self::internal("internal error")
             }
+            AppError::Internal(source) => {
+                tracing::error!(error = format!("{source:#}"), "internal error");
+                Self::internal("internal error")
+            }
         }
     }
+}
+
+fn info(reason: ErrorReason) -> ErrorDetail {
+    detail(&ErrorInfo {
+        reason: reason.into(),
+        ..Default::default()
+    })
+}
+
+fn detail(info: &ErrorInfo) -> ErrorDetail {
+    ErrorDetail::from_message("denpafest.admin.v1.ErrorInfo", info)
 }
 
 /// 待てば直る見込みのある、接続の失敗か。

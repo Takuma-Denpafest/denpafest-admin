@@ -1,7 +1,7 @@
 use connectrpc::{RequestContext, Response, ServiceRequest, ServiceResult};
-use toasty::Db;
 
 use crate::{
+    access::Access,
     error::AppError,
     model::{Festival, FestivalStatus},
     proto::denpafest::admin::v1::{
@@ -10,7 +10,7 @@ use crate::{
 };
 
 pub struct Status {
-    pub db: Db,
+    pub access: Access,
 }
 
 #[expect(
@@ -20,10 +20,10 @@ pub struct Status {
 impl StatusService for Status {
     async fn get_status(
         &self,
-        _ctx: RequestContext,
+        ctx: RequestContext,
         _req: ServiceRequest<'_, GetStatusRequest>,
     ) -> ServiceResult<GetStatusResponse> {
-        let mut db = self.db.clone();
+        let mut db = self.access.public(&ctx)?;
         let festival = Festival::filter(Festival::fields().status().eq(FestivalStatus::Published))
             .first()
             .exec(&mut db)

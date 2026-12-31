@@ -1,8 +1,9 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["**", "!src/gen", "!src/routeTree.gen.ts", "!dist"]
+    "includes": ["**", "!src/gen", "!src/routeTree.gen.ts", "!src/components/ui", "!dist"]
   },
+  "css": { "parser": { "tailwindDirectives": true } },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
   "linter": { "rules": { "preset": "recommended" } }
 }

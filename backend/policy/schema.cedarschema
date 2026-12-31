@@ -1,0 +1,36 @@
+// 年度
+entity Festival = {
+  // 確定済みか
+  locked: Bool,
+};
+
+// 団体。ログインした人は、その団体として扱う。
+entity Organization = {
+  isAdmin: Bool,
+  festival: Festival,
+};
+
+// データを変える操作。確定した年度では使えない。
+action change;
+// 団体が自分のデータに対してできる操作
+action useOwnData;
+
+action viewOrganization in [useOwnData] appliesTo {
+  principal: Organization,
+  resource: Organization,
+};
+
+action listOrganizations, viewPasswords appliesTo {
+  principal: Organization,
+  resource: Festival,
+};
+
+action createOrganization in [change] appliesTo {
+  principal: Organization,
+  resource: Festival,
+};
+
+action reissuePassword in [change] appliesTo {
+  principal: Organization,
+  resource: Organization,
+};

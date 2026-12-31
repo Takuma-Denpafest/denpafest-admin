@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/options.proto";
+import "denpafest/admin/v1/organization.proto";
+
+// ログイン。ログイン状態はCookieで保つ。
+service AuthService {
+  // パスワードから団体を特定してログインする。
+  rpc Login(LoginRequest) returns (LoginResponse) {
+    option (access).public = true;
+  }
+  // ログアウトする。ログインしていなくても成功する。
+  rpc Logout(LogoutRequest) returns (LogoutResponse) {
+    option (access).public = true;
+  }
+  // ログイン中の団体と、できることを返す。
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
+    option (access).action = "viewOrganization";
+  }
+}
+
+message LoginRequest {
+  string password = 1;
+}
+
+message LoginResponse {}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+message GetSessionRequest {}
+
+message GetSessionResponse {
+  Organization organization = 1;
+  // 年度の名称
+  string festival_name = 2;
+  // 団体の一覧とパスワードを扱えるか
+  bool can_manage_organizations = 3;
+}

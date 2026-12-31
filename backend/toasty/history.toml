@@ -14,3 +14,8 @@ snapshot_name = "0001_snapshot.toml"
 id = 6588012926490204045
 name = "0002_create_booths_and_audit_logs.sql"
 snapshot_name = "0002_snapshot.toml"
+
+[[migrations]]
+id = 818367883584696547
+name = "0003_create_publications_and_sync_settings.sql"
+snapshot_name = "0003_snapshot.toml"

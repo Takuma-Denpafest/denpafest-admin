@@ -8,6 +8,7 @@ use crate::{
     festival,
     proto::denpafest::admin::v1::{
         CreateFestivalRequest, CreateFestivalResponse, ErrorReason, FestivalService,
+        PublishFestivalRequest, PublishFestivalResponse,
     },
 };
 
@@ -41,6 +42,19 @@ impl FestivalService for Festivals {
             festival: Some((&festival).into()).into(),
             ..Default::default()
         })
+    }
+
+    async fn publish_festival(
+        &self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, PublishFestivalRequest>,
+    ) -> ServiceResult<PublishFestivalResponse> {
+        let mut auth = self.0.festival(&ctx).await?;
+        let mut change = auth.begin().await?;
+        let closing_year = Some(req.closing_year).filter(|year| *year != 0);
+        festival::publish(&mut change, closing_year).await?;
+        change.commit().await?;
+        Response::ok(PublishFestivalResponse::default())
     }
 }
 

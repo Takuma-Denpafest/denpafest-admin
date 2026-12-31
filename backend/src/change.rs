@@ -23,7 +23,7 @@ pub struct Change<'a> {
     /// 変更したデータに付ける版番号
     pub version: u64,
     pub secret: SecretKey,
-    actor: Actor,
+    pub actor: Actor,
 }
 
 /// 監査ログに残す、操作した人

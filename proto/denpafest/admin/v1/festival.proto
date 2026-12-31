@@ -14,6 +14,10 @@ service FestivalService {
   rpc CreateFestival(CreateFestivalRequest) returns (CreateFestivalResponse) {
     option (access).action = "createFestival";
   }
+  // 操作している年度を公開中にする。それまで公開中だった年度は確定し、元に戻せない。
+  rpc PublishFestival(PublishFestivalRequest) returns (PublishFestivalResponse) {
+    option (access).action = "publishFestival";
+  }
 }
 
 enum FestivalStatus {
@@ -46,3 +50,10 @@ message CreateFestivalRequest {
 message CreateFestivalResponse {
   Festival festival = 1;
 }
+
+message PublishFestivalRequest {
+  // 確定してよいと確かめた、今の公開中の年度の開催年。なければ0
+  int32 closing_year = 1;
+}
+
+message PublishFestivalResponse {}

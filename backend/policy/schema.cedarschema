@@ -79,6 +79,17 @@ action createFestival appliesTo {
   resource: Festival,
 };
 
+action publishFestival in [change] appliesTo {
+  principal: Organization,
+  resource: Festival,
+};
+
+// 同期は公開中の年度だけに行うので、確定済みの年度を開いていても操作できる。
+action viewSync, publishNow, editSyncSettings appliesTo {
+  principal: Organization,
+  resource: Festival,
+};
+
 action createOrganization in [change] appliesTo {
   principal: Organization,
   resource: Festival,

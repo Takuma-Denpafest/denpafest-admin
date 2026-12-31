@@ -37,6 +37,22 @@ enum ErrorReason {
   ERROR_REASON_OUTSIDE_FESTIVAL_YEAR = 15;
   // 開催日の開場時間からはみ出している
   ERROR_REASON_OUTSIDE_OPENING_HOURS = 16;
+  // 公開する年度に開催日がない
+  ERROR_REASON_NO_FESTIVAL_DAYS = 17;
+  // 公開中の年度がない
+  ERROR_REASON_NO_PUBLISHED_FESTIVAL = 18;
+  // 同期先が設定されていない
+  ERROR_REASON_DESTINATION_NOT_SET = 19;
+  // 同期先につながらないか、同期先がエラーを返した
+  ERROR_REASON_DESTINATION_FAILED = 20;
+  // 同期先が鍵を受け付けないか、書き込みを許さない
+  ERROR_REASON_DESTINATION_DENIED = 21;
+  // 同期先にバケットがない
+  ERROR_REASON_BUCKET_NOT_FOUND = 22;
+  // 公開JSONがスキーマに合わない。related に誤りの場所を入れる
+  ERROR_REASON_INVALID_DOCUMENT = 23;
+  // 公開の途中でサーバーが止まった
+  ERROR_REASON_INTERRUPTED = 24;
 }
 
 // ConnectのエラーのdetailsにAPIが必ず1つ入れる。

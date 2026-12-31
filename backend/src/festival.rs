@@ -6,11 +6,11 @@ use toasty::Db;
 use uuid::Uuid;
 
 use crate::{
-    change::{Actor, Record, record},
+    change::{Actor, Change, Record, record},
     credential,
     error::AppError,
     model::{
-        AuditAction, Credential, EntityType, Festival, FestivalStatus, Organization,
+        AuditAction, Credential, EntityType, Festival, FestivalDay, FestivalStatus, Organization,
         OrganizationType,
     },
     proto::denpafest::admin::v1::ErrorReason,
@@ -87,6 +87,63 @@ async fn insert(
     record(&mut tx, actor, id, created).await?;
     tx.commit().await?;
     Ok(festival)
+}
+
+/// 操作している年度を公開中にし、それまで公開中だった年度を確定する。
+///
+/// `closing_year` は、確定してよいと確かめた年度。今の公開中の年度と違えば失敗する。
+pub async fn publish(change: &mut Change<'_>, closing_year: Option<i32>) -> Result<(), AppError> {
+    // ほかの年度を同時に公開すると公開中が2つになるので、全年度の切り替えを1つずつ行う。
+    toasty::sql::statement("SELECT pg_advisory_xact_lock(1)")
+        .exec(&mut change.tx)
+        .await?;
+    let target = Festival::get_by_id(&mut change.tx, change.festival_id).await?;
+    if target.status == FestivalStatus::Published {
+        // 応答が届かずに送り直した場合。
+        return Ok(());
+    }
+    let published = Festival::fields().status().eq(FestivalStatus::Published);
+    let closing = Festival::filter(published)
+        .first()
+        .exec(&mut change.tx)
+        .await?;
+    if closing.as_ref().map(|festival| festival.year) != closing_year {
+        return Err(AppError::Conflict);
+    }
+    let days = FestivalDay::filter_by_festival_id(target.id)
+        .first()
+        .exec(&mut change.tx)
+        .await?;
+    if days.is_none() {
+        return Err(AppError::NotReady(ErrorReason::NoFestivalDays));
+    }
+    if let Some(closing) = closing {
+        set_status(change, &closing, FestivalStatus::Closed, AuditAction::Close).await?;
+    }
+    set_status(
+        change,
+        &target,
+        FestivalStatus::Published,
+        AuditAction::Publish,
+    )
+    .await
+}
+
+async fn set_status(
+    change: &mut Change<'_>,
+    festival: &Festival,
+    status: FestivalStatus,
+    action: AuditAction,
+) -> Result<(), AppError> {
+    // 編集中の人がいれば、その保存が終わってから切り替わる。
+    Festival::filter_by_id(festival.id)
+        .update()
+        .status(status)
+        .exec(&mut change.tx)
+        .await?;
+    let event = Record::event(action, EntityType::Festival, festival.id, &festival.name);
+    let actor = change.actor.clone();
+    record(&mut change.tx, &actor, festival.id, event).await
 }
 
 async fn year_exists(db: &mut Db, year: i32) -> Result<bool, AppError> {

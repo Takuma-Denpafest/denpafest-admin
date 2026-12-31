@@ -1,4 +1,4 @@
-//! パスワードの生成、照合、暗号化
+//! パスワードの生成と照合、パスワードと同期先の鍵の暗号化
 
 use anyhow::{Context, anyhow, ensure};
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -58,37 +58,37 @@ impl SecretKey {
         Ok(mac.finalize().into_bytes().to_vec())
     }
 
-    /// パスワードを暗号化する。別の団体の行へ写しても復号できないように、団体のIDと結び付ける。
-    pub fn encrypt(&self, credential_id: Uuid, password: &str) -> anyhow::Result<Vec<u8>> {
+    /// 暗号化する。別の行へ写しても復号できないように、保存する行のIDと結び付ける。
+    pub fn encrypt(&self, id: Uuid, value: &str) -> anyhow::Result<Vec<u8>> {
         let nonce: [u8; NONCE_LEN] = rand::random();
         let ciphertext = self
             .cipher()
             .encrypt(
                 &XNonce::from(nonce),
                 Payload {
-                    msg: password.as_bytes(),
-                    aad: credential_id.as_bytes(),
+                    msg: value.as_bytes(),
+                    aad: id.as_bytes(),
                 },
             )
-            .map_err(|_| anyhow!("failed to encrypt a password"))?;
+            .map_err(|_| anyhow!("failed to encrypt a secret"))?;
         Ok([nonce.as_slice(), &ciphertext].concat())
     }
 
-    pub fn decrypt(&self, credential_id: Uuid, encrypted: &[u8]) -> anyhow::Result<String> {
+    pub fn decrypt(&self, id: Uuid, encrypted: &[u8]) -> anyhow::Result<String> {
         let (nonce, ciphertext) = encrypted
             .split_first_chunk::<NONCE_LEN>()
-            .context("encrypted password is too short")?;
+            .context("encrypted secret is too short")?;
         let plaintext = self
             .cipher()
             .decrypt(
                 &XNonce::from(*nonce),
                 Payload {
                     msg: ciphertext,
-                    aad: credential_id.as_bytes(),
+                    aad: id.as_bytes(),
                 },
             )
-            .map_err(|_| anyhow!("failed to decrypt a password; was SECRET_KEY changed?"))?;
-        String::from_utf8(plaintext).context("decrypted password is not UTF-8")
+            .map_err(|_| anyhow!("failed to decrypt a secret; was SECRET_KEY changed?"))?;
+        String::from_utf8(plaintext).context("decrypted secret is not UTF-8")
     }
 
     fn cipher(&self) -> XChaCha20Poly1305 {

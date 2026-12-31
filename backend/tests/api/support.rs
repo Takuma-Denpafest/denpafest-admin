@@ -3,6 +3,7 @@ use clap::Parser;
 use denpafest_admin::{
     config::{Cli, Config},
     db,
+    publish::Publisher,
 };
 use http::{HeaderMap, Request, StatusCode, header};
 use http_body_util::BodyExt;
@@ -22,7 +23,13 @@ pub fn config() -> Config {
 }
 
 pub fn app(db: Db) -> Router {
-    denpafest_admin::http::app(db, &config()).unwrap()
+    let publisher = publisher(db.clone());
+    denpafest_admin::http::app(db, &config(), &publisher).unwrap()
+}
+
+/// 定期の同期を始めていない。テストから `publish(None)` を呼ぶ。
+pub fn publisher(db: Db) -> Publisher {
+    Publisher::new(db, config().secret_key).unwrap()
 }
 
 /// 1人の利用者。ログインすると、以後の呼び出しにCookieを付ける。

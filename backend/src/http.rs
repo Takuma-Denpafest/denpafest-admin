@@ -16,18 +16,20 @@ use tower_http::{
     trace::TraceLayer,
 };
 
-use crate::{access::Access, config::Config, rpc};
+use crate::{access::Access, config::Config, publish::Publisher, rpc};
 
 /// 接続元のアドレス。ログインの失敗を数えるのに使う。
 #[derive(Debug, Clone, Copy)]
 pub struct ClientIp(pub IpAddr);
 
 pub async fn serve(config: &Config, db: Db) -> anyhow::Result<()> {
-    let app = app(db, config)?;
+    let publisher = Publisher::new(db.clone(), config.secret_key.clone())?;
+    let app = app(db, config, &publisher)?;
     let listener = tokio::net::TcpListener::bind(config.listen_addr)
         .await
         .with_context(|| format!("failed to listen on {}", config.listen_addr))?;
     tracing::info!("listening on http://{}", config.listen_addr);
+    tokio::spawn(publisher.run_periodically());
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
@@ -38,12 +40,12 @@ pub async fn serve(config: &Config, db: Db) -> anyhow::Result<()> {
 }
 
 /// APIは `/api` の下、それ以外は画面を配信する。
-pub fn app(db: Db, config: &Config) -> anyhow::Result<Router> {
+pub fn app(db: Db, config: &Config, publisher: &Publisher) -> anyhow::Result<Router> {
     let access = Access::new(db, config.secret_key.clone())?;
     let mut app = Router::new()
         // プロセスが動いているかだけを返す。DBの状態は StatusService で見る。
         .route("/healthz", get(async || StatusCode::OK))
-        .nest_service("/api", rpc::router(&access).into_axum_service());
+        .nest_service("/api", rpc::router(&access, publisher).into_axum_service());
 
     if let Some(dir) = &config.static_dir {
         // 画面のURLを直接開いたときも index.html を返す。

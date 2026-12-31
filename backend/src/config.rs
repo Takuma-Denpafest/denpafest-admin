@@ -19,7 +19,7 @@ pub struct Config {
     /// PostgreSQLの接続先
     #[arg(long, env, hide_env_values = true)]
     pub database_url: String,
-    /// パスワードを守る鍵。32バイト以上の乱数をBase64にしたもの
+    /// パスワードと同期先の鍵を守る鍵。32バイト以上の乱数をBase64にしたもの
     #[arg(long, env, hide_env_values = true, value_parser = SecretKey::from_base64)]
     pub secret_key: SecretKey,
     /// 待ち受けるアドレス

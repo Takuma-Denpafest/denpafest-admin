@@ -13,8 +13,10 @@ pub struct Status {
     pub db: Db,
 }
 
-// 生成されたtraitより具体的な型を返す。connectrpcの標準の書き方。
-#[allow(refining_impl_trait)]
+#[expect(
+    refining_impl_trait,
+    reason = "生成されたtraitより具体的な型を返す。connectrpcの標準の書き方"
+)]
 impl StatusService for Status {
     async fn get_status(
         &self,

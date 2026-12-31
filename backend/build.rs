@@ -3,7 +3,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = std::path::Path::new("../proto");
     collect(root, root, &mut files)?;
     files.sort();
-    println!("cargo:rerun-if-changed=../proto");
+    println!("cargo::rerun-if-changed=../proto");
 
     // bufは今いるディレクトリの buf.yaml を読む。
     std::env::set_current_dir(root)?;

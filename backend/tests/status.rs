@@ -1,6 +1,10 @@
 //! 本物のPostgreSQLを使い、HTTPの入口からDBまで通す。
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "テストの準備の失敗は、その場で止めてよい"
+)]
 
 use axum::{Router, body::Body};
 use denpafest_admin::{

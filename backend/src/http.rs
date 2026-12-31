@@ -27,7 +27,7 @@ pub async fn serve(config: &Config, db: Db) -> anyhow::Result<()> {
 pub fn app(db: Db, static_dir: Option<&Path>) -> Router {
     let mut app = Router::new()
         // プロセスが動いているかだけを返す。DBの状態は StatusService で見る。
-        .route("/healthz", get(|| async { StatusCode::OK }))
+        .route("/healthz", get(async || StatusCode::OK))
         .nest_service("/api", rpc::router(db).into_axum_service());
 
     if let Some(dir) = static_dir {

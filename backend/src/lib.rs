@@ -6,7 +6,11 @@ pub mod model;
 mod rpc;
 
 /// protoから生成したコード
-#[allow(clippy::all, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#[expect(
+    clippy::allow_attributes,
+    clippy::allow_attributes_without_reason,
+    reason = "生成されたコードの中身は変えられない"
+)]
 pub mod proto {
     connectrpc::include_generated!();
 }

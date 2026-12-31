@@ -13,11 +13,11 @@ impl From<AppError> for ConnectError {
             // 詳細はログにだけ残し、応答には含めない。
             AppError::Db(source) if is_connection_failure(&source) => {
                 tracing::error!(error = %source, "DBにつながりません");
-                ConnectError::unavailable("database unavailable")
+                Self::unavailable("database unavailable")
             }
             AppError::Db(source) => {
                 tracing::error!(error = %source, "DBの処理に失敗しました");
-                ConnectError::internal("internal error")
+                Self::internal("internal error")
             }
         }
     }

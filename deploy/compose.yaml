@@ -2,7 +2,7 @@
 name: denpafest-admin
 services:
   postgres:
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine
     environment:
       POSTGRES_USER: denpafest
       POSTGRES_PASSWORD: denpafest
@@ -10,7 +10,8 @@ services:
     ports:
       - "127.0.0.1:54329:5432"
     volumes:
-      - postgres:/var/lib/postgresql
+      # データの形式が版ごとに違うので、大きな版を上げたら名前も変える。
+      - postgres19:/var/lib/postgresql
     healthcheck:
       # 初期化中の一時的なサーバーはTCPを受けないので、-h で本来のサーバーだけを見る。
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "denpafest"]
@@ -18,4 +19,4 @@ services:
       timeout: 3s
       retries: 60
 volumes:
-  postgres:
+  postgres19:

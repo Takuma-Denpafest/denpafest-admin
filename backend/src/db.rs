@@ -1,7 +1,10 @@
 use anyhow::Context;
 use toasty::{Db, migration::MigrationSet};
 
-use crate::model::{Credential, Festival, LoginSession, Organization};
+use crate::model::{
+    AuditLog, Booth, BoothSession, Credential, Festival, FestivalDay, Location, LoginSession,
+    MenuItem, Organization,
+};
 
 static MIGRATIONS: MigrationSet = toasty::embed_migrations!();
 
@@ -12,7 +15,13 @@ pub async fn connect(url: &str) -> anyhow::Result<Db> {
             Festival,
             Organization,
             Credential,
-            LoginSession
+            LoginSession,
+            FestivalDay,
+            Location,
+            Booth,
+            BoothSession,
+            MenuItem,
+            AuditLog
         ))
         .connect(url)
         .await

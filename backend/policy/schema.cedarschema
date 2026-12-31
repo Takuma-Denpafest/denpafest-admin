@@ -14,13 +14,61 @@ entity Organization = {
 action change;
 // 団体が自分のデータに対してできる操作
 action useOwnData;
+// 団体が自分の年度に対してできる操作
+action viewOwnFestival;
 
 action viewOrganization in [useOwnData] appliesTo {
   principal: Organization,
   resource: Organization,
 };
 
-action listOrganizations, viewPasswords appliesTo {
+action editOrganization in [useOwnData, change] appliesTo {
+  principal: Organization,
+  resource: Organization,
+};
+
+action changeOrganizationType, deleteOrganization in [change] appliesTo {
+  principal: Organization,
+  resource: Organization,
+};
+
+action listFestivalDays, listLocations in [viewOwnFestival] appliesTo {
+  principal: Organization,
+  resource: Festival,
+};
+
+action
+  createFestivalDay, deleteFestivalDay,
+  createLocation, editLocation, deleteLocation, reorderLocations,
+  reorderBooths, restore
+in [change] appliesTo {
+  principal: Organization,
+  resource: Festival,
+};
+
+// 出展の操作の対象は、その出展を持つ団体。年度を対象にすると、全団体の一覧になる。
+action listBooths in [useOwnData] appliesTo {
+  principal: Organization,
+  resource: [Organization, Festival],
+};
+
+action viewBooth in [useOwnData] appliesTo {
+  principal: Organization,
+  resource: Organization,
+};
+
+action createBooth, editBooth, deleteBooth in [useOwnData, change] appliesTo {
+  principal: Organization,
+  resource: Organization,
+};
+
+// 出展の場所が変わる保存では、editBooth に加えて判定する。
+action assignLocation in [change] appliesTo {
+  principal: Organization,
+  resource: Organization,
+};
+
+action listOrganizations, viewPasswords, viewAuditLogs appliesTo {
   principal: Organization,
   resource: Festival,
 };

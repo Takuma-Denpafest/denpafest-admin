@@ -9,9 +9,7 @@ use crate::{
     },
 };
 
-pub struct Status {
-    pub access: Access,
-}
+pub struct Status(pub Access);
 
 #[expect(
     refining_impl_trait,
@@ -23,7 +21,7 @@ impl StatusService for Status {
         ctx: RequestContext,
         _req: ServiceRequest<'_, GetStatusRequest>,
     ) -> ServiceResult<GetStatusResponse> {
-        let mut db = self.access.public(&ctx)?;
+        let mut db = self.0.public(&ctx)?;
         let festival = Festival::filter(Festival::fields().status().eq(FestivalStatus::Published))
             .first()
             .exec(&mut db)

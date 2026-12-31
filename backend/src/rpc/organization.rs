@@ -1,23 +1,21 @@
 use connectrpc::{RequestContext, Response, ServiceRequest, ServiceResult};
 
-use super::{parse_id, validate_name};
+use super::{content, parse_id, timestamp};
 use crate::{
     access::Access,
     credential,
+    entity::OrganizationContent,
     error::AppError,
     model::{Organization, OrganizationType},
     proto::denpafest::admin::v1::{
-        self as pb, CreateOrganizationRequest, CreateOrganizationResponse, ErrorReason,
-        GetOrganizationRequest, GetOrganizationResponse, ListOrganizationsRequest,
-        ListOrganizationsResponse, OrganizationService, list_organizations_response::Item,
+        CreateOrganizationRequest, CreateOrganizationResponse, DeleteOrganizationRequest,
+        DeleteOrganizationResponse, GetOrganizationRequest, GetOrganizationResponse,
+        ListOrganizationsRequest, ListOrganizationsResponse, OrganizationService,
+        UpdateOrganizationRequest, UpdateOrganizationResponse, list_organizations_response::Item,
     },
-    secret::SecretKey,
 };
 
-pub struct Organizations {
-    pub access: Access,
-    pub secret: SecretKey,
-}
+pub struct Organizations(pub Access);
 
 #[expect(
     refining_impl_trait,
@@ -29,7 +27,7 @@ impl OrganizationService for Organizations {
         ctx: RequestContext,
         _req: ServiceRequest<'_, ListOrganizationsRequest>,
     ) -> ServiceResult<ListOrganizationsResponse> {
-        let mut auth = self.access.festival(&ctx).await?;
+        let mut auth = self.0.festival(&ctx).await?;
         let mut organizations = Organization::filter_by_festival_id(auth.resource)
             .include(Organization::fields().credential())
             .exec(&mut auth.db)
@@ -55,12 +53,20 @@ impl OrganizationService for Organizations {
         ctx: RequestContext,
         req: ServiceRequest<'_, GetOrganizationRequest>,
     ) -> ServiceResult<GetOrganizationResponse> {
-        let auth = self
-            .access
-            .organization(&ctx, parse_id("id", req.id)?)
-            .await?;
+        let auth = self.0.organization(&ctx, parse_id("id", req.id)?).await?;
+        let organization = &auth.resource;
+        // 実行委員会は年度と一緒に作るもので、種類の変更も削除もできない。
+        let fixed = organization.org_type == OrganizationType::Admin;
+        let can = |action| {
+            self.0
+                .can_on_organization(&auth.principal, action, organization)
+        };
         Response::ok(GetOrganizationResponse {
-            organization: Some((&auth.resource).into()).into(),
+            version: organization.version,
+            content: Some((&OrganizationContent::from(organization)).into()).into(),
+            can_edit: can("editOrganization")?,
+            can_change_type: !fixed && can("changeOrganizationType")?,
+            can_delete: !fixed && can("deleteOrganization")?,
             ..Default::default()
         })
     }
@@ -70,74 +76,63 @@ impl OrganizationService for Organizations {
         ctx: RequestContext,
         req: ServiceRequest<'_, CreateOrganizationRequest>,
     ) -> ServiceResult<CreateOrganizationResponse> {
-        let mut auth = self.access.festival(&ctx).await?;
+        let mut auth = self.0.festival(&ctx).await?;
         let id = parse_id("id", req.id)?;
-        let name = validate_name(req.name)?;
-        let org_type = validate_type(req.r#type.as_known())?;
-
-        let existing = Organization::filter_by_id(id)
+        let content = OrganizationContent {
+            name: req.name.trim().to_owned(),
+            org_type: content::organization_type(req.r#type.as_known())?,
+        };
+        let mut change = auth.begin().await?;
+        change.create(id, content).await?;
+        change.commit().await?;
+        let organization = Organization::filter_by_id(id)
             .first()
             .exec(&mut auth.db)
             .await
-            .map_err(AppError::from)?;
-        let (organization, password) = match existing {
-            // 応答が届かずに送り直した場合。登録済みの内容を返す。
-            Some(existing)
-                if existing.festival_id == auth.resource
-                    && existing.name == name
-                    && existing.org_type == org_type =>
-            {
-                let password =
-                    credential::password(&mut auth.db, &self.secret, existing.credential_id)
-                        .await?;
-                (existing, password)
-            }
-            Some(_) => {
-                return Err(AppError::InvalidInput {
-                    field: "id",
-                    reason: ErrorReason::InvalidValue,
-                }
-                .into());
-            }
-            None => {
-                credential::create_organization(
-                    &mut auth.db,
-                    &self.secret,
-                    id,
-                    auth.resource,
-                    name,
-                    org_type,
-                )
-                .await?
-            }
-        };
+            .map_err(AppError::from)?
+            .ok_or(AppError::NotFound)?;
+        let password =
+            credential::password(&mut auth.db, &auth.secret, organization.credential_id).await?;
         Response::ok(CreateOrganizationResponse {
             organization: Some((&organization).into()).into(),
             password,
             ..Default::default()
         })
     }
-}
 
-/// 実行委員会は年度に1つで、年度と一緒に作る。ここでは増やせない。
-fn validate_type(value: Option<pb::OrganizationType>) -> Result<OrganizationType, AppError> {
-    let reason = match value {
-        Some(pb::OrganizationType::Commercial) => return Ok(OrganizationType::Commercial),
-        Some(pb::OrganizationType::NonCommercial) => return Ok(OrganizationType::NonCommercial),
-        Some(pb::OrganizationType::NoBooth) => return Ok(OrganizationType::NoBooth),
-        Some(pb::OrganizationType::Unspecified) => ErrorReason::Required,
-        Some(pb::OrganizationType::Admin) | None => ErrorReason::InvalidValue,
-    };
-    Err(AppError::InvalidInput {
-        field: "type",
-        reason,
-    })
-}
+    async fn update_organization(
+        &self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, UpdateOrganizationRequest>,
+    ) -> ServiceResult<UpdateOrganizationResponse> {
+        let (id, version) = (parse_id("id", req.id)?, req.version);
+        let mut auth = self.0.organization(&ctx, id).await?;
+        let content = content::organization(req.to_owned_message().content.into_option())?;
+        if content.org_type != auth.resource.org_type
+            && !self.0.can_on_organization(
+                &auth.principal,
+                "changeOrganizationType",
+                &auth.resource,
+            )?
+        {
+            return Err(AppError::PermissionDenied.into());
+        }
+        let mut change = auth.begin().await?;
+        change.update(id, version, content).await?;
+        change.commit().await?;
+        Response::ok(UpdateOrganizationResponse::default())
+    }
 
-fn timestamp(value: jiff::Timestamp) -> buffa_types::google::protobuf::Timestamp {
-    buffa_types::google::protobuf::Timestamp {
-        seconds: value.as_second(),
-        nanos: value.subsec_nanosecond(),
-        ..Default::default()
+    async fn delete_organization(
+        &self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, DeleteOrganizationRequest>,
+    ) -> ServiceResult<DeleteOrganizationResponse> {
+        let (id, version) = (parse_id("id", req.id)?, req.version);
+        let mut auth = self.0.organization(&ctx, id).await?;
+        let mut change = auth.begin().await?;
+        change.delete::<OrganizationContent>(id, version).await?;
+        change.commit().await?;
+        Response::ok(DeleteOrganizationResponse::default())
     }
 }

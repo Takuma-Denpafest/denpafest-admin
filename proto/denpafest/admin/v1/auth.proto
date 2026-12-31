@@ -44,4 +44,7 @@ message GetSessionResponse {
   repeated Festival festivals = 4;
   // 年度を作れるか
   bool can_create_festival = 5;
+  // 開催日と場所を変えられるか
+  bool can_edit_festival = 6;
+  bool can_view_audit_logs = 7;
 }

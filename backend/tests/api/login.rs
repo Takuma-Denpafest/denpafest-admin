@@ -1,5 +1,6 @@
 use axum::Router;
 use denpafest_admin::{
+    change::Actor,
     festival,
     model::{Credential, Festival, FestivalStatus, LoginSession, Organization},
 };
@@ -15,9 +16,17 @@ use crate::support::{Client, TestDb, app, config};
 pub async fn start() -> (TestDb, Db, Router, Client) {
     let (test_db, mut db) = TestDb::create().await;
     let secret = config().secret_key;
-    festival::create(&mut db, &secret, Uuid::new_v4(), 2027, 1, "テスト電波祭")
-        .await
-        .unwrap();
+    festival::create(
+        &mut db,
+        &secret,
+        Uuid::new_v4(),
+        2027,
+        1,
+        "テスト電波祭",
+        &Actor::default(),
+    )
+    .await
+    .unwrap();
     let password = festival::admin_password(&mut db, &secret).await.unwrap();
     let app = app(db.clone());
     let mut admin = Client::new(&app);

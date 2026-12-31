@@ -1,0 +1,131 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/options.proto";
+
+// 出展
+service BoothService {
+  // 出展を表示順に返す。
+  rpc ListBooths(ListBoothsRequest) returns (ListBoothsResponse) {
+    option (access).action = "listBooths";
+  }
+  rpc GetBooth(GetBoothRequest) returns (GetBoothResponse) {
+    option (access).action = "viewBooth";
+  }
+  // 名前だけの下書きを作る。同じIDで送り直しても1つしか作らない。
+  rpc CreateBooth(CreateBoothRequest) returns (CreateBoothResponse) {
+    option (access).action = "createBooth";
+  }
+  // 営業時間とメニューも含めて、まとめて置き換える。
+  rpc UpdateBooth(UpdateBoothRequest) returns (UpdateBoothResponse) {
+    option (access).action = "editBooth";
+  }
+  rpc DeleteBooth(DeleteBoothRequest) returns (DeleteBoothResponse) {
+    option (access).action = "deleteBooth";
+  }
+  // 表示順を変える。
+  rpc ReorderBooths(ReorderBoothsRequest) returns (ReorderBoothsResponse) {
+    option (access).action = "reorderBooths";
+  }
+}
+
+enum PublishStatus {
+  PUBLISH_STATUS_UNSPECIFIED = 0;
+  PUBLISH_STATUS_DRAFT = 1;
+  PUBLISH_STATUS_PUBLISHED = 2;
+}
+
+// 出展の内容。1回の保存と、変更履歴の単位
+message BoothContent {
+  string organization_id = 1;
+  string name = 2;
+  string description = 3;
+  // 未定なら空。変えられるのは実行委員だけ
+  string location_id = 4;
+  PublishStatus status = 5;
+  repeated BoothSession sessions = 6;
+  repeated MenuItem menu = 7;
+}
+
+message BoothSession {
+  string festival_day_id = 1;
+  // HH:MM
+  string starts_at = 2;
+  string ends_at = 3;
+}
+
+message MenuItem {
+  string name = 1;
+  // 円
+  int32 price = 2;
+  string description = 3;
+}
+
+message ListBoothsRequest {
+  // 空なら年度のすべての団体
+  string organization_id = 1;
+}
+
+message ListBoothsResponse {
+  message Item {
+    string id = 1;
+    string name = 2;
+    string organization_name = 3;
+    // 未定なら空
+    string location_name = 4;
+    PublishStatus status = 5;
+    // 公開に必要な営業時間がまだない
+    bool missing_sessions = 6;
+  }
+  repeated Item items = 1;
+  // 出展を追加できる団体を指定したとき、または全団体を扱えるとき
+  bool can_create = 2;
+  bool can_reorder = 3;
+}
+
+message GetBoothRequest {
+  string id = 1;
+}
+
+message GetBoothResponse {
+  uint64 version = 1;
+  BoothContent content = 2;
+  string organization_name = 3;
+  bool can_edit = 4;
+  bool can_assign_location = 5;
+}
+
+message CreateBoothRequest {
+  // 画面側で作るUUID
+  string id = 1;
+  string organization_id = 2;
+  string name = 3;
+}
+
+message CreateBoothResponse {}
+
+message UpdateBoothRequest {
+  string id = 1;
+  // 編集を始めたときの版番号
+  uint64 version = 2;
+  BoothContent content = 3;
+}
+
+message UpdateBoothResponse {
+  uint64 version = 1;
+}
+
+message DeleteBoothRequest {
+  string id = 1;
+  uint64 version = 2;
+}
+
+message DeleteBoothResponse {}
+
+message ReorderBoothsRequest {
+  // 年度のすべての出展を、新しい順に並べたもの
+  repeated string ids = 1;
+}
+
+message ReorderBoothsResponse {}

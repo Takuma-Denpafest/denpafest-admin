@@ -23,9 +23,9 @@ use uuid::Uuid;
 
 use crate::{
     error::AppError,
-    model::{Festival, FestivalStatus, LoginSession, Organization, OrganizationType},
+    model::{Booth, Festival, FestivalStatus, LoginSession, Organization, OrganizationType},
     proto::denpafest::admin::v1::{self as pb, ACCESS, access},
-    secret::hash_session_token,
+    secret::{SecretKey, hash_session_token},
 };
 
 pub const SESSION_COOKIE: &str = "session";
@@ -49,6 +49,7 @@ pub struct Access(Arc<Inner>);
 
 struct Inner {
     db: Db,
+    secret: SecretKey,
     rules: HashMap<String, Rule>,
     policy: Policy,
 }
@@ -76,19 +77,30 @@ impl Principal {
 }
 
 /// 権限の判定を通った操作。`resource` は操作の対象。
-#[derive(Debug)]
 pub struct Authorized<R> {
     pub db: Db,
     pub principal: Principal,
     pub resource: R,
+    pub secret: SecretKey,
+    /// 問い合わせ番号
+    pub request_id: Option<String>,
 }
 
 impl Access {
     /// protoとCedarのルールを読む。権限を書き忘れたRPCや誤ったルールがあれば失敗する。
-    pub fn new(db: Db) -> anyhow::Result<Self> {
+    pub fn new(db: Db, secret: SecretKey) -> anyhow::Result<Self> {
         let policy = Policy::load()?;
         let rules = load_rules(DESCRIPTOR, &policy.schema)?;
-        Ok(Self(Arc::new(Inner { db, rules, policy })))
+        Ok(Self(Arc::new(Inner {
+            db,
+            secret,
+            rules,
+            policy,
+        })))
+    }
+
+    pub fn secret(&self) -> &SecretKey {
+        &self.0.secret
     }
 
     /// ログインなしで呼べるRPCで使う。
@@ -104,17 +116,12 @@ impl Access {
         let action = self.action(ctx)?;
         let mut db = self.0.db.clone();
         let principal = authenticate(&mut db, ctx).await?;
-        self.0.policy.check(
-            &principal.organization,
-            action,
-            &Target::Festival(principal.organization.festival.get()),
-        )?;
-        let resource = principal.organization.festival_id;
-        Ok(Authorized {
-            db,
-            principal,
-            resource,
-        })
+        let festival = principal.organization.festival.get();
+        self.0
+            .policy
+            .check(&principal.organization, action, &Target::Festival(festival))?;
+        let id = festival.id;
+        Ok(self.authorized(ctx, db, principal, id))
     }
 
     /// 1つの団体を対象とする操作
@@ -143,11 +150,40 @@ impl Access {
             action,
             &Target::Organization(&resource),
         )?;
-        Ok(Authorized {
-            db,
-            principal,
-            resource,
-        })
+        Ok(self.authorized(ctx, db, principal, resource))
+    }
+
+    /// 1つの出展を対象とする操作。その出展を持つ団体への操作として判定する。
+    ///
+    /// 団体（年度も）、場所、営業時間、メニューも読み込み済みで返す。
+    pub async fn booth(
+        &self,
+        ctx: &RequestContext,
+        id: Uuid,
+    ) -> Result<Authorized<Booth>, AppError> {
+        let action = self.action(ctx)?;
+        let mut db = self.0.db.clone();
+        let principal = authenticate(&mut db, ctx).await?;
+        let resource = Booth::filter_by_id(id)
+            .filter(
+                Booth::fields()
+                    .organization()
+                    .festival_id()
+                    .eq(principal.organization.festival_id),
+            )
+            .include(Booth::fields().organization().festival())
+            .include(Booth::fields().sessions().festival_day())
+            .include(Booth::fields().menu())
+            .first()
+            .exec(&mut db)
+            .await?
+            .ok_or(AppError::NotFound)?;
+        self.0.policy.check(
+            &principal.organization,
+            action,
+            &Target::Organization(resource.organization.get()),
+        )?;
+        Ok(self.authorized(ctx, db, principal, resource))
     }
 
     /// ログインした人自身の団体を対象とする操作
@@ -159,21 +195,53 @@ impl Access {
         self.0
             .policy
             .check(&principal.organization, action, &target)?;
-        Ok(Authorized {
-            db,
-            principal,
-            resource: (),
-        })
+        Ok(self.authorized(ctx, db, principal, ()))
     }
 
-    /// 画面にボタンを出すかを決めるために、年度を対象とする別の操作ができるかを調べる。
+    fn authorized<R>(
+        &self,
+        ctx: &RequestContext,
+        db: Db,
+        principal: Principal,
+        resource: R,
+    ) -> Authorized<R> {
+        Authorized {
+            db,
+            principal,
+            resource,
+            secret: self.0.secret.clone(),
+            request_id: request_id(ctx),
+        }
+    }
+
+    /// 年度を対象とする別の操作ができるか。画面にボタンを出すかを決めるために使う。
     pub fn can_on_festival(&self, principal: &Principal, action: &str) -> Result<bool, AppError> {
+        let festival = principal.organization.festival.get();
+        self.can(principal, action, &Target::Festival(festival))
+    }
+
+    /// 団体を対象とする別の操作ができるか。項目ごとの制限にも使う。
+    pub fn can_on_organization(
+        &self,
+        principal: &Principal,
+        action: &str,
+        organization: &Organization,
+    ) -> Result<bool, AppError> {
+        self.can(principal, action, &Target::Organization(organization))
+    }
+
+    fn can(
+        &self,
+        principal: &Principal,
+        action: &str,
+        target: &Target<'_>,
+    ) -> Result<bool, AppError> {
         let action = action_uid(action)?;
-        match self.0.policy.check(
-            &principal.organization,
-            &action,
-            &Target::Festival(principal.organization.festival.get()),
-        ) {
+        match self
+            .0
+            .policy
+            .check(&principal.organization, &action, target)
+        {
             Ok(()) => Ok(true),
             Err(AppError::PermissionDenied | AppError::FestivalLocked) => Ok(false),
             Err(error) => Err(error),
@@ -195,6 +263,11 @@ impl Access {
             Rule::Public => Err(anyhow!("a public RPC asked for authorization").into()),
         }
     }
+}
+
+/// 応答とログに出しているものと同じ、問い合わせ番号
+pub fn request_id(ctx: &RequestContext) -> Option<String> {
+    Some(ctx.header("x-request-id")?.to_str().ok()?.to_owned())
 }
 
 /// Cookieの値。ブラウザはCookieを1つのヘッダーにまとめて送る。
@@ -249,23 +322,30 @@ pub async fn open_organizations(
     Ok(organizations)
 }
 
-/// 指定された年度の位置を返す。指定がなければ公開中の年度、なければ最も新しい年度を選ぶ。
+/// 指定された年度の位置を返す。
 fn select_year(
     organizations: &[Organization],
     year: Option<&HeaderValue>,
 ) -> Result<usize, AppError> {
-    let festivals = organizations.iter().map(|o| o.festival.get()).enumerate();
     let selected = if let Some(year) = year {
         let year: Option<i32> = year.to_str().ok().and_then(|year| year.parse().ok());
-        festivals
-            .into_iter()
-            .find(|(_, festival)| Some(festival.year) == year)
+        organizations
+            .iter()
+            .position(|organization| Some(organization.festival.get().year) == year)
     } else {
-        festivals
-            .into_iter()
-            .max_by_key(|(_, f)| (f.status == FestivalStatus::Published, f.year))
+        select_default(organizations)
     };
-    selected.map(|(index, _)| index).ok_or(AppError::NotFound)
+    selected.ok_or(AppError::NotFound)
+}
+
+/// 指定がないときの年度。公開中の年度、なければ最も新しい年度の位置を返す。
+pub fn select_default(organizations: &[Organization]) -> Option<usize> {
+    organizations
+        .iter()
+        .map(|organization| organization.festival.get())
+        .enumerate()
+        .max_by_key(|(_, f)| (f.status == FestivalStatus::Published, f.year))
+        .map(|(index, _)| index)
 }
 
 /// 操作の対象
@@ -445,6 +525,7 @@ mod tests {
             greeting_student: None,
             greeting_principal: None,
             status,
+            changed_at: jiff::Timestamp::UNIX_EPOCH,
             version: 1,
         };
         Organization {
@@ -493,12 +574,38 @@ mod tests {
         use FestivalStatus::{Closed, Preparing, Published};
 
         for status in [Preparing, Published] {
-            assert_eq!(
-                decide("viewOrganization", status),
-                ["allow", "allow", "deny"]
-            );
             for action in [
+                "viewOrganization",
+                "editOrganization",
+                "viewBooth",
+                "createBooth",
+                "editBooth",
+                "deleteBooth",
+            ] {
+                assert_eq!(
+                    decide(action, status),
+                    ["allow", "allow", "deny"],
+                    "{action}"
+                );
+            }
+            // 自分の年度への操作なので、どの団体でも同じ結果になる。
+            for action in ["listFestivalDays", "listLocations"] {
+                assert_eq!(decide(action, status), ["allow"; 3], "{action}");
+            }
+            for action in [
+                "assignLocation",
+                "changeOrganizationType",
+                "createFestivalDay",
+                "createLocation",
+                "deleteFestivalDay",
+                "deleteLocation",
+                "deleteOrganization",
+                "editLocation",
                 "listOrganizations",
+                "reorderBooths",
+                "reorderLocations",
+                "restore",
+                "viewAuditLogs",
                 "viewPasswords",
                 "createOrganization",
                 "reissuePassword",
@@ -513,13 +620,23 @@ mod tests {
         for status in [Preparing, Published, Closed] {
             assert_eq!(decide("createFestival", status), ["allow", "deny", "deny"]);
         }
-        for action in ["createOrganization", "reissuePassword"] {
+        for action in [
+            "createOrganization",
+            "reissuePassword",
+            "createLocation",
+            "restore",
+        ] {
             assert_eq!(decide(action, Closed), ["locked"; 3], "{action}");
         }
-        assert_eq!(
-            decide("listOrganizations", Closed),
-            ["allow", "deny", "deny"]
-        );
+        for action in ["listOrganizations", "viewAuditLogs"] {
+            assert_eq!(
+                decide(action, Closed),
+                ["allow", "deny", "deny"],
+                "{action}"
+            );
+        }
+        // 確定した年度のデータは、団体も変えられない。
+        assert_eq!(decide("editBooth", Closed), ["locked"; 3]);
     }
 
     #[test]

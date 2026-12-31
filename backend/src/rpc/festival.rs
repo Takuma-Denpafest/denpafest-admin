@@ -1,20 +1,17 @@
 use connectrpc::{RequestContext, Response, ServiceRequest, ServiceResult};
 
-use super::{parse_id, validate_name};
+use super::parse_id;
 use crate::{
     access::Access,
+    entity::check_name,
     error::AppError,
     festival,
     proto::denpafest::admin::v1::{
         CreateFestivalRequest, CreateFestivalResponse, ErrorReason, FestivalService,
     },
-    secret::SecretKey,
 };
 
-pub struct Festivals {
-    pub access: Access,
-    pub secret: SecretKey,
-}
+pub struct Festivals(pub Access);
 
 #[expect(
     refining_impl_trait,
@@ -26,15 +23,18 @@ impl FestivalService for Festivals {
         ctx: RequestContext,
         req: ServiceRequest<'_, CreateFestivalRequest>,
     ) -> ServiceResult<CreateFestivalResponse> {
-        let mut auth = self.access.festival(&ctx).await?;
+        let mut auth = self.0.festival(&ctx).await?;
+        check_name("name", req.name)?;
+        let actor = auth.actor();
         let festival = festival::create(
             &mut auth.db,
-            &self.secret,
+            &auth.secret,
             parse_id("id", req.id)?,
             // 年は後の並びや既定の年度を決めるので、打ち間違いをここで止める。
             in_range("year", req.year, 2000, 2100)?,
             in_range("edition", req.edition, 1, 999)?,
-            validate_name(req.name)?,
+            req.name.trim(),
+            &actor,
         )
         .await?;
         Response::ok(CreateFestivalResponse {
@@ -52,5 +52,5 @@ fn in_range(field: &'static str, value: i32, min: i32, max: i32) -> Result<i32, 
     } else {
         ErrorReason::InvalidValue
     };
-    Err(AppError::InvalidInput { field, reason })
+    Err(AppError::invalid(field, reason))
 }

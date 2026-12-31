@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/options.proto";
+
+// 開催日
+service FestivalDayService {
+  // 開催日を早い順に返す。
+  rpc ListFestivalDays(ListFestivalDaysRequest) returns (ListFestivalDaysResponse) {
+    option (access).action = "listFestivalDays";
+  }
+  // 同じIDで送り直しても1つしか作らない。
+  rpc CreateFestivalDay(CreateFestivalDayRequest) returns (CreateFestivalDayResponse) {
+    option (access).action = "createFestivalDay";
+  }
+  // 使用中の開催日は削除できない。
+  rpc DeleteFestivalDay(DeleteFestivalDayRequest) returns (DeleteFestivalDayResponse) {
+    option (access).action = "deleteFestivalDay";
+  }
+}
+
+message FestivalDayContent {
+  // YYYY-MM-DD
+  string date = 1;
+  // HH:MM
+  string opens_at = 2;
+  string closes_at = 3;
+}
+
+message ListFestivalDaysRequest {}
+
+message ListFestivalDaysResponse {
+  message Item {
+    string id = 1;
+    uint64 version = 2;
+    FestivalDayContent content = 3;
+  }
+  repeated Item items = 1;
+}
+
+message CreateFestivalDayRequest {
+  // 画面側で作るUUID
+  string id = 1;
+  FestivalDayContent content = 2;
+}
+
+message CreateFestivalDayResponse {}
+
+message DeleteFestivalDayRequest {
+  string id = 1;
+  uint64 version = 2;
+}
+
+message DeleteFestivalDayResponse {}

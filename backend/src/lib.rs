@@ -1,7 +1,9 @@
 mod access;
+pub mod change;
 pub mod config;
 pub mod credential;
 pub mod db;
+pub mod entity;
 pub mod error;
 pub mod festival;
 pub mod http;

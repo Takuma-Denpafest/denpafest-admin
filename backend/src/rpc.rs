@@ -1,63 +1,59 @@
+mod audit;
 mod auth;
+mod booth;
+mod content;
 mod credential;
 mod festival;
+mod festival_day;
+mod location;
 mod organization;
 mod status;
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use connectrpc::Router;
 use uuid::Uuid;
 
-use crate::{
-    access::Access, error::AppError, model, proto::denpafest::admin::v1 as pb, secret::SecretKey,
-};
+use crate::{access::Access, error::AppError, model, proto::denpafest::admin::v1 as pb};
 
 /// すべてのRPCをまとめる。
-pub fn router(access: &Access, secret: &SecretKey) -> Router {
+pub fn router(access: &Access) -> Router {
     Router::new()
-        .add_service(Arc::new(status::Status {
-            access: access.clone(),
-        }))
-        .add_service(Arc::new(auth::Auth::new(access.clone(), secret.clone())))
-        .add_service(Arc::new(festival::Festivals {
-            access: access.clone(),
-            secret: secret.clone(),
-        }))
-        .add_service(Arc::new(organization::Organizations {
-            access: access.clone(),
-            secret: secret.clone(),
-        }))
-        .add_service(Arc::new(credential::Credentials {
-            access: access.clone(),
-            secret: secret.clone(),
-        }))
+        .add_service(Arc::new(status::Status(access.clone())))
+        .add_service(Arc::new(auth::Auth::new(access.clone())))
+        .add_service(Arc::new(festival::Festivals(access.clone())))
+        .add_service(Arc::new(festival_day::FestivalDays(access.clone())))
+        .add_service(Arc::new(organization::Organizations(access.clone())))
+        .add_service(Arc::new(credential::Credentials(access.clone())))
+        .add_service(Arc::new(location::Locations(access.clone())))
+        .add_service(Arc::new(booth::Booths(access.clone())))
+        .add_service(Arc::new(audit::Audit(access.clone())))
 }
 
 fn parse_id(field: &'static str, value: &str) -> Result<Uuid, AppError> {
-    value.parse().map_err(|_| AppError::InvalidInput {
-        field,
-        reason: pb::ErrorReason::InvalidValue,
-    })
+    value
+        .parse()
+        .map_err(|_| AppError::invalid(field, pb::ErrorReason::InvalidValue))
 }
 
-const MAX_NAME_CHARS: usize = 100;
-
-fn validate_name(name: &str) -> Result<&str, AppError> {
-    let name = name.trim();
-    let reason = if name.is_empty() {
-        pb::ErrorReason::Required
-    } else if name.chars().count() > MAX_NAME_CHARS {
-        pb::ErrorReason::TooLong
-    } else if name.chars().any(char::is_control) {
-        pb::ErrorReason::InvalidValue
+/// 並べ替えの指定が、今あるものをちょうど1回ずつ含むか。
+///
+/// 並べ替えている間に追加や削除があれば、最新の一覧でやり直してもらう。
+fn check_order(ids: &[Uuid], current: impl Iterator<Item = Uuid>) -> Result<(), AppError> {
+    let requested: HashSet<_> = ids.iter().copied().collect();
+    if requested.len() == ids.len() && requested == current.collect() {
+        Ok(())
     } else {
-        return Ok(name);
-    };
-    Err(AppError::InvalidInput {
-        field: "name",
-        reason,
-    })
+        Err(AppError::Conflict)
+    }
+}
+
+fn timestamp(value: jiff::Timestamp) -> buffa_types::google::protobuf::Timestamp {
+    buffa_types::google::protobuf::Timestamp {
+        seconds: value.as_second(),
+        nanos: value.subsec_nanosecond(),
+        ..Default::default()
+    }
 }
 
 impl From<&model::Organization> for pb::Organization {

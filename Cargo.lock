@@ -4437,6 +4437,7 @@ dependencies = [
  "jiff 1.1.1",
  "linktime",
  "serde",
+ "serde_core",
  "serde_json",
  "toasty-core",
  "toasty-driver-mysql",

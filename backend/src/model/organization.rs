@@ -21,12 +21,14 @@ pub struct Organization {
     pub name: String,
     pub org_type: OrganizationType,
 
-    /// 同時編集の検出に使う版番号
-    #[version]
+    /// 同時編集の検出に使う版番号。最後に変更したときの `Festival::version`
     pub version: u64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, toasty::Embed)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, toasty::Embed,
+)]
+#[serde(rename_all = "snake_case")]
 pub enum OrganizationType {
     /// 営利の出展
     Commercial,

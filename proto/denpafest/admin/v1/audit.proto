@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/booth.proto";
+import "denpafest/admin/v1/festival_day.proto";
+import "denpafest/admin/v1/location.proto";
+import "denpafest/admin/v1/options.proto";
+import "denpafest/admin/v1/organization.proto";
+import "google/protobuf/timestamp.proto";
+
+// 監査ログと巻き戻し
+service AuditService {
+  // 新しい順に返す。
+  rpc ListAuditLogs(ListAuditLogsRequest) returns (ListAuditLogsResponse) {
+    option (access).action = "viewAuditLogs";
+  }
+  // 1件の変更と、対象の今の内容を返す。
+  rpc GetAuditLog(GetAuditLogRequest) returns (GetAuditLogResponse) {
+    option (access).action = "viewAuditLogs";
+  }
+  // 対象を、選んだ変更の直前の内容に戻す。削除したものは同じIDで復元する。
+  rpc Restore(RestoreRequest) returns (RestoreResponse) {
+    option (access).action = "restore";
+  }
+}
+
+enum AuditAction {
+  AUDIT_ACTION_UNSPECIFIED = 0;
+  AUDIT_ACTION_CREATE = 1;
+  AUDIT_ACTION_UPDATE = 2;
+  AUDIT_ACTION_DELETE = 3;
+  AUDIT_ACTION_RESTORE = 4;
+  AUDIT_ACTION_REORDER = 5;
+  AUDIT_ACTION_LOGIN = 6;
+  AUDIT_ACTION_VIEW_PASSWORD = 7;
+  AUDIT_ACTION_REISSUE_PASSWORD = 8;
+}
+
+enum EntityType {
+  ENTITY_TYPE_UNSPECIFIED = 0;
+  ENTITY_TYPE_FESTIVAL = 1;
+  ENTITY_TYPE_FESTIVAL_DAY = 2;
+  ENTITY_TYPE_ORGANIZATION = 3;
+  ENTITY_TYPE_LOCATION = 4;
+  ENTITY_TYPE_BOOTH = 5;
+}
+
+message Content {
+  oneof kind {
+    FestivalDayContent festival_day = 1;
+    OrganizationContent organization = 2;
+    LocationContent location = 3;
+    BoothContent booth = 4;
+  }
+}
+
+message AuditLog {
+  string id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  // 操作した団体の名前。コマンドでの操作なら空
+  string organization_name = 3;
+  AuditAction action = 4;
+  EntityType entity_type = 5;
+  string entity_id = 6;
+  // 対象の名前。一覧全体への操作なら空
+  string entity_name = 7;
+}
+
+message ListAuditLogsRequest {
+  // 操作した団体。空なら絞らない
+  string organization_id = 1;
+  EntityType entity_type = 2;
+  string entity_id = 3;
+  // この日時以降
+  google.protobuf.Timestamp from = 4;
+  // この日時より前
+  google.protobuf.Timestamp until = 5;
+  // 前のページの next_page_token
+  string page_token = 6;
+}
+
+message ListAuditLogsResponse {
+  repeated AuditLog items = 1;
+  // 続きがなければ空
+  string next_page_token = 2;
+}
+
+message GetAuditLogRequest {
+  string id = 1;
+}
+
+message GetAuditLogResponse {
+  AuditLog log = 1;
+  // 追加なら空
+  Content before = 2;
+  // 削除なら空
+  Content after = 3;
+  // 対象の今の内容。削除済みなら空
+  Content current = 4;
+  // 今の版番号。削除済みなら0
+  uint64 current_version = 5;
+  // この変更の前に戻せるか
+  bool can_restore = 6;
+}
+
+message RestoreRequest {
+  string audit_log_id = 1;
+  // 確認したときの current_version
+  uint64 current_version = 2;
+}
+
+message RestoreResponse {}

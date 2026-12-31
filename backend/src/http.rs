@@ -39,14 +39,11 @@ pub async fn serve(config: &Config, db: Db) -> anyhow::Result<()> {
 
 /// APIは `/api` の下、それ以外は画面を配信する。
 pub fn app(db: Db, config: &Config) -> anyhow::Result<Router> {
-    let access = Access::new(db)?;
+    let access = Access::new(db, config.secret_key.clone())?;
     let mut app = Router::new()
         // プロセスが動いているかだけを返す。DBの状態は StatusService で見る。
         .route("/healthz", get(async || StatusCode::OK))
-        .nest_service(
-            "/api",
-            rpc::router(&access, &config.secret_key).into_axum_service(),
-        );
+        .nest_service("/api", rpc::router(&access).into_axum_service());
 
     if let Some(dir) = &config.static_dir {
         // 画面のURLを直接開いたときも index.html を返す。

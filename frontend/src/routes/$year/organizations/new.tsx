@@ -5,6 +5,7 @@ import { type SubmitEvent, useState } from "react";
 import { v7 as uuidv7 } from "uuid";
 import { describeError } from "@/api/errors";
 import { ErrorAlert } from "@/components/ErrorAlert";
+import { PageTitle } from "@/components/PageTitle";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,7 +63,7 @@ function NewOrganization() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">団体を登録</h1>
+      <PageTitle>団体を登録</PageTitle>
       <form onSubmit={submit} className="max-w-md">
         <FieldGroup>
           <TextField

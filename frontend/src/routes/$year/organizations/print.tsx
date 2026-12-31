@@ -2,6 +2,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSession } from "@/auth/session";
 import { ErrorAlert } from "@/components/ErrorAlert";
+import { PageTitle } from "@/components/PageTitle";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CredentialService } from "@/gen/denpafest/admin/v1/credential_pb";
@@ -27,9 +28,9 @@ function PrintPasswords() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <h1 className="mr-auto text-2xl font-semibold">
-          パスワードの配布用紙{items && `（${items.length}団体）`}
-        </h1>
+        <div className="mr-auto">
+          <PageTitle>パスワードの配布用紙{items && `（${items.length}団体）`}</PageTitle>
+        </div>
         <Button disabled={!items?.length} onClick={() => print()}>
           印刷
         </Button>

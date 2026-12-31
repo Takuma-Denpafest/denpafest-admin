@@ -6,6 +6,7 @@ import { v7 as uuidv7 } from "uuid";
 import { describeError } from "@/api/errors";
 import { useSession } from "@/auth/session";
 import { ErrorAlert } from "@/components/ErrorAlert";
+import { PageTitle } from "@/components/PageTitle";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
@@ -43,7 +44,7 @@ function NewFestival() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">年度を作成</h1>
+      <PageTitle>年度を作成</PageTitle>
       <form onSubmit={submit} className="max-w-md">
         <FieldGroup>
           <TextField

@@ -1,5 +1,6 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useSession } from "@/auth/session";
+import { PageTitle } from "@/components/PageTitle";
 import { organizationTypeLabels } from "@/organization/labels";
 
 export const Route = createFileRoute("/$year/")({ component: Home });
@@ -11,7 +12,7 @@ function Home() {
   if (!data?.organization) return null;
   return (
     <>
-      <h1 className="text-2xl font-semibold wrap-anywhere">{data.organization.name}</h1>
+      <PageTitle>{data.organization.name}</PageTitle>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-8 gap-y-2">
         <dt className="text-muted-foreground">種類</dt>
         <dd>{organizationTypeLabels[data.organization.type]}</dd>

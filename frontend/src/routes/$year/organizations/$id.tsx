@@ -1,8 +1,10 @@
 import { createConnectQueryKey, useMutation, useQuery } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { useRef, useState } from "react";
 import { ErrorAlert } from "@/components/ErrorAlert";
+import { PageTitle } from "@/components/PageTitle";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -46,7 +48,7 @@ function OrganizationDetail() {
       )}
       {organization && (
         <>
-          <h1 className="text-2xl font-semibold wrap-anywhere">{organization.name}</h1>
+          <PageTitle>{organization.name}</PageTitle>
           <dl className="grid grid-cols-[max-content_1fr] gap-x-8 gap-y-2">
             <dt className="text-muted-foreground">種類</dt>
             <dd>{organizationTypeLabels[organization.type]}</dd>
@@ -85,7 +87,7 @@ function Password({ id, name }: { id: string; name: string }) {
               from={Route.fullPath}
               to="/$year/organizations/print"
               search={{ id }}
-              className={buttonVariants({ variant: "outline" })}
+              className={cn(buttonVariants({ variant: "outline" }))}
             >
               配布用紙を印刷
             </Link>

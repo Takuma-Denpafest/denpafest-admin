@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { LoginForm } from "@/auth/LoginForm";
+import { PageTitle } from "@/components/PageTitle";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search): { next?: string } => {
@@ -22,9 +23,11 @@ function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex max-w-sm flex-col gap-6 px-6 pt-24">
-      <h1 className="text-2xl font-semibold">電波祭 管理</h1>
-      <LoginForm onSuccess={onSuccess} />
+    <main className="mx-auto flex max-w-md flex-col items-center gap-8 px-6 pt-24">
+      <PageTitle>電波祭 管理</PageTitle>
+      <div className="w-full rounded-2xl border bg-card p-6">
+        <LoginForm onSuccess={onSuccess} />
+      </div>
     </main>
   );
 }

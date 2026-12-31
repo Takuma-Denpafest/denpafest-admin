@@ -1,18 +1,14 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { TransportProvider, useMutation } from "@connectrpc/connect-query";
-import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound, Outlet } from "@tanstack/react-router";
+import { TransportProvider } from "@connectrpc/connect-query";
+import { createFileRoute, notFound, Outlet } from "@tanstack/react-router";
 import { transportFor } from "@/api/client";
 import { SessionExpiredDialog } from "@/auth/SessionExpiredDialog";
 import { loadSession, useSession } from "@/auth/session";
+import { AppSidebar } from "@/components/AppSidebar";
 import { LoadError } from "@/components/LoadError";
 import { Page } from "@/components/Page";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { festivalStatusLabels } from "@/festival/labels";
-import { AuthService } from "@/gen/denpafest/admin/v1/auth_pb";
-import { FestivalStatus } from "@/gen/denpafest/admin/v1/festival_pb";
 
 export const Route = createFileRoute("/$year")({
   beforeLoad: async ({ context: { queryClient }, params: { year }, location }) => {
@@ -43,69 +39,26 @@ function YearLayout() {
   );
 }
 
-const navLink =
-  "whitespace-nowrap text-sm text-muted-foreground hover:text-foreground aria-[current=page]:text-foreground";
-
 /** ログインが必要な画面の共通部分 */
 function AppLayout() {
   const session = useSession();
   if (!session.data) return null;
-  const { festival } = session.data;
 
   return (
-    <>
-      <header className="border-b print:hidden">
-        <div className="mx-auto flex max-w-5xl items-center gap-4 px-6 py-3">
-          <Link
-            from={Route.fullPath}
-            to="/$year"
-            className="truncate font-semibold"
-            title={festival?.name}
-          >
-            {festival?.name}
-          </Link>
-          {festival && festival.status !== FestivalStatus.PUBLISHED && (
-            <Badge variant="outline">{festivalStatusLabels[festival.status]}</Badge>
-          )}
-          {session.data.canManageOrganizations && (
-            <nav className="flex gap-4">
-              <Link from={Route.fullPath} to="/$year/organizations" className={navLink}>
-                団体
-              </Link>
-              <Link from={Route.fullPath} to="/$year/festivals" className={navLink}>
-                年度
-              </Link>
-            </nav>
-          )}
-          <span className="ml-auto truncate text-sm max-sm:hidden">
-            {session.data.organization?.name}
-          </span>
-          <div className="max-sm:ml-auto">
-            <LogoutButton />
-          </div>
-        </div>
-      </header>
-      <Page>
-        <Outlet />
-      </Page>
+    <SidebarProvider>
+      <div className="print:hidden">
+        <AppSidebar />
+      </div>
+      <div className="min-w-0 flex-1">
+        <header className="flex items-center gap-2 border-b px-4 py-2 md:hidden print:hidden">
+          <SidebarTrigger />
+          <span className="truncate text-sm font-medium">{session.data.festival?.name}</span>
+        </header>
+        <Page>
+          <Outlet />
+        </Page>
+      </div>
       <SessionExpiredDialog />
-    </>
-  );
-}
-
-function LogoutButton() {
-  const client = useQueryClient();
-  const navigate = Route.useNavigate();
-  const logout = useMutation(AuthService.method.logout, {
-    onSuccess: async () => {
-      await navigate({ to: "/login" });
-      // 次にログインした人へ、前の人のデータを見せない。
-      client.clear();
-    },
-  });
-  return (
-    <Button variant="ghost" size="sm" disabled={logout.isPending} onClick={() => logout.mutate({})}>
-      {logout.isError ? "ログアウトを再試行" : "ログアウト"}
-    </Button>
+    </SidebarProvider>
   );
 }

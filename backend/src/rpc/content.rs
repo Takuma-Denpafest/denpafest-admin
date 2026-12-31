@@ -90,6 +90,22 @@ pub fn booth(content: Option<pb::BoothContent>) -> Result<BoothContent, AppError
             ends_at: parse_time(format!("sessions.{i}.ends_at"), &session.ends_at)?,
         });
     }
+    let images = content
+        .image_ids
+        .iter()
+        .map(|id| parse_id("image_ids", id))
+        .collect::<Result<_, _>>()?;
+    let mut menu = Vec::with_capacity(content.menu.len());
+    for item in content.menu {
+        menu.push(MenuItemContent {
+            name: item.name.trim().to_owned(),
+            price: item.price,
+            description: optional(&item.description),
+            image: optional(&item.image_id)
+                .map(|id| parse_id("menu", &id))
+                .transpose()?,
+        });
+    }
     Ok(BoothContent {
         organization_id: parse_id("organization_id", &content.organization_id)?,
         name: content.name.trim().to_owned(),
@@ -99,15 +115,8 @@ pub fn booth(content: Option<pb::BoothContent>) -> Result<BoothContent, AppError
             .transpose()?,
         status,
         sessions,
-        menu: content
-            .menu
-            .into_iter()
-            .map(|item| MenuItemContent {
-                name: item.name.trim().to_owned(),
-                price: item.price,
-                description: optional(&item.description),
-            })
-            .collect(),
+        menu,
+        images,
     })
 }
 
@@ -161,6 +170,7 @@ impl From<&BoothContent> for pb::BoothContent {
                 .map(|id| id.to_string())
                 .unwrap_or_default(),
             status: pb::PublishStatus::from(content.status).into(),
+            image_ids: content.images.iter().map(ToString::to_string).collect(),
             sessions: content
                 .sessions
                 .iter()
@@ -178,6 +188,7 @@ impl From<&BoothContent> for pb::BoothContent {
                     name: item.name.clone(),
                     price: item.price,
                     description: item.description.clone().unwrap_or_default(),
+                    image_id: item.image.map(|id| id.to_string()).unwrap_or_default(),
                     ..Default::default()
                 })
                 .collect(),

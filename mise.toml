@@ -13,6 +13,11 @@ pnpm = "12.31.0"
 DATABASE_URL = "postgres://denpafest:denpafest@127.0.0.1:54329/denpafest"
 # 開発専用の鍵。本番では必ず別の値を作る（README）。
 SECRET_KEY = "ZGV2ZWxvcG1lbnQtb25seS1zZWNyZXQta2V5LWRvLW5vdC11c2U="
+# 開発用の写真の保存先（deploy/compose.yaml）
+IMAGE_ENDPOINT = "http://127.0.0.1:9000"
+IMAGE_BUCKET = "images"
+IMAGE_ACCESS_KEY_ID = "denpafest"
+IMAGE_SECRET_ACCESS_KEY = "denpafest-development"
 
 [tasks.setup]
 description = "画面の依存パッケージを入れる"
@@ -29,12 +34,12 @@ sources = ["proto/**/*.proto", "proto/buf.yaml", "buf.gen.yaml"]
 outputs = ["frontend/src/gen/**/*.ts"]
 
 [tasks.dev]
-description = "開発用DB、サーバー、画面をまとめて起動"
+description = "開発用のDBと写真の保存先、サーバー、画面をまとめて起動"
 depends = ["dev:server", "dev:web"]
 
 [tasks."dev:server"]
 description = "サーバーを起動 (http://localhost:8080)"
-depends = ["db:up"]
+depends = ["db:up", "storage:up"]
 env = { LISTEN_ADDR = "0.0.0.0:8080" }
 run = "cargo run -p denpafest-admin"
 
@@ -46,17 +51,17 @@ run = "pnpm dev"
 
 [tasks."db:up"]
 description = "開発用DBを起動"
-run = "docker compose -f deploy/compose.yaml up -d --wait"
+run = "docker compose -f deploy/compose.yaml up -d --wait postgres"
 
 [tasks."db:down"]
-description = "開発用DBを停止（データは残る）"
-run = "docker compose -f deploy/compose.yaml --profile storage down"
+description = "開発用DBと写真の保存先を停止（データは残る）"
+run = "docker compose -f deploy/compose.yaml down"
 
 [tasks."storage:up"]
-description = "同期を試すための、R2の代わりの保存先を起動し、バケット dev を作る"
+description = "写真の保存先を起動し、バケット images と、同期を試すための dev を作る"
 run = [
-  "docker compose -f deploy/compose.yaml --profile storage up -d --wait rustfs",
-  "curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors --aws-sigv4 aws:amz:auto:s3 --user denpafest:denpafest-development -X PUT http://127.0.0.1:9000/dev",
+  "docker compose -f deploy/compose.yaml up -d --wait rustfs",
+  "curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors --aws-sigv4 aws:amz:auto:s3 --user denpafest:denpafest-development -X PUT http://127.0.0.1:9000/images -X PUT http://127.0.0.1:9000/dev",
 ]
 
 [tasks."db:generate"]

@@ -23,14 +23,16 @@ use uuid::Uuid;
 
 use crate::{
     error::AppError,
-    model::{Booth, Festival, FestivalStatus, LoginSession, Organization, OrganizationType},
+    model::{Booth, Festival, FestivalStatus, Image, LoginSession, Organization, OrganizationType},
     proto::denpafest::admin::v1::{self as pb, ACCESS, access},
     secret::{SecretKey, hash_session_token},
 };
 
 pub const SESSION_COOKIE: &str = "session";
 /// 操作する年度の開催年を入れるヘッダー
-const FESTIVAL_YEAR: &str = "festival-year";
+pub const FESTIVAL_YEAR: &str = "festival-year";
+pub const UPLOAD_IMAGE: &str = "POST /api/images";
+pub const VIEW_IMAGE: &str = "GET /api/images/{id}";
 
 const DESCRIPTOR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/descriptor.bin"));
 const PACKAGE: &str = "denpafest.admin.v1";
@@ -174,6 +176,7 @@ impl Access {
             .include(Booth::fields().organization().festival())
             .include(Booth::fields().sessions().festival_day())
             .include(Booth::fields().menu())
+            .include(Booth::fields().images())
             .first()
             .exec(&mut db)
             .await?
@@ -184,6 +187,23 @@ impl Access {
             &Target::Organization(resource.organization.get()),
         )?;
         Ok(self.authorized(ctx, db, principal, resource))
+    }
+
+    /// 1枚の写真を対象とする操作。その写真を使う団体への操作として判定する。
+    pub async fn image(
+        &self,
+        ctx: &RequestContext,
+        id: Uuid,
+    ) -> Result<Authorized<Organization>, AppError> {
+        let mut db = self.0.db.clone();
+        // ログインしていない人には、写真があるかどうかも教えない。
+        authenticate(&mut db, ctx).await?;
+        let image = Image::filter_by_id(id)
+            .first()
+            .exec(&mut db)
+            .await?
+            .ok_or(AppError::NotFound)?;
+        self.organization(ctx, image.organization_id).await
     }
 
     /// ログインした人自身の団体を対象とする操作
@@ -473,7 +493,21 @@ fn load_rules(descriptor: &[u8], schema: &Schema) -> anyhow::Result<HashMap<Stri
     let set = <FileDescriptorSet as buffa::Message>::decode_from_slice(descriptor)
         .context("invalid proto descriptor")?;
     let actions: HashSet<_> = schema.actions().collect();
-    let mut rules = HashMap::new();
+    let action = |path: &str, name: &str| {
+        let action = action_uid(name)?;
+        if !actions.contains(&action) {
+            bail!("{path} names an unknown action: {name}");
+        }
+        Ok(Rule::Action(action))
+    };
+    // RPCではないHTTPの処理
+    let mut rules = HashMap::from([
+        (
+            UPLOAD_IMAGE.to_owned(),
+            action(UPLOAD_IMAGE, "uploadImage")?,
+        ),
+        (VIEW_IMAGE.to_owned(), action(VIEW_IMAGE, "viewImage")?),
+    ]);
     for file in set
         .file
         .iter()
@@ -488,13 +522,7 @@ fn load_rules(descriptor: &[u8], schema: &Schema) -> anyhow::Result<HashMap<Stri
                 );
                 let rule = match method.options.extension(&ACCESS).and_then(|a| a.rule) {
                     Some(access::Rule::Public(true)) => Rule::Public,
-                    Some(access::Rule::Action(name)) => {
-                        let action = action_uid(&name)?;
-                        if !actions.contains(&action) {
-                            bail!("{path} names an unknown action: {name}");
-                        }
-                        Rule::Action(action)
-                    }
+                    Some(access::Rule::Action(name)) => action(&path, &name)?,
                     Some(access::Rule::Public(false)) | None => {
                         bail!("{path} has no access option in its proto definition")
                     }
@@ -581,6 +609,8 @@ mod tests {
                 "createBooth",
                 "editBooth",
                 "deleteBooth",
+                "viewImage",
+                "uploadImage",
             ] {
                 assert_eq!(
                     decide(action, status),

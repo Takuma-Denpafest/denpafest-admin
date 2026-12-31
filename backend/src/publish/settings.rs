@@ -73,18 +73,18 @@ pub async fn set_destination(
     db: &mut Db,
     secret: &SecretKey,
     version: u64,
-    destination: &Destination,
+    Destination(bucket): &Destination,
     by: (&Actor, Uuid),
 ) -> Result<(), AppError> {
-    let encrypted = secret.encrypt(SyncSettings::ID, &destination.secret_access_key)?;
+    let encrypted = secret.encrypt(SyncSettings::ID, &bucket.secret_access_key)?;
     let mut tx = db.transaction().await?;
     let mut settings = open(&mut tx, version).await?;
     let before = (&settings).into();
     settings
         .update()
-        .endpoint(destination.endpoint.clone())
-        .bucket(destination.bucket.clone())
-        .access_key_id(destination.access_key_id.clone())
+        .endpoint(bucket.endpoint.clone())
+        .bucket(bucket.name.clone())
+        .access_key_id(bucket.access_key_id.clone())
         .secret_encrypted(encrypted)
         .exec(&mut tx)
         .await?;

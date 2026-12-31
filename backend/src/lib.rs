@@ -1,4 +1,5 @@
 mod access;
+pub mod bucket;
 pub mod change;
 pub mod config;
 pub mod credential;
@@ -7,6 +8,7 @@ pub mod entity;
 pub mod error;
 pub mod festival;
 pub mod http;
+pub mod images;
 mod login_limiter;
 pub mod model;
 pub mod publish;

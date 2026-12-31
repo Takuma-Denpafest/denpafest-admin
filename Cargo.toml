@@ -18,3 +18,12 @@ mod_module_files = "deny"
 # 不要になったら気づけるように、allow ではなく理由付きの expect を使う。
 allow_attributes = "deny"
 allow_attributes_without_reason = "deny"
+
+# 写真の変換は、最適化しないと1枚に何秒もかかる。
+[profile.dev.package]
+image.opt-level = 3
+image-webp.opt-level = 3
+libwebp-sys.opt-level = 3
+moxcms.opt-level = 3
+png.opt-level = 3
+zune-jpeg.opt-level = 3

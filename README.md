@@ -19,19 +19,19 @@ mise run dev
 
 | コマンド | 内容 |
 | --- | --- |
-| `mise run dev` | 開発用DB、サーバー、画面をまとめて起動 |
+| `mise run dev` | 開発用のDBと写真の保存先、サーバー、画面をまとめて起動 |
 | `mise run gen` | protoからTypeScriptのコードを生成（Rustはビルド時に自動で生成） |
 | `mise run db:seed` | 開発用の年度を作り、実行委員のパスワードを表示 |
 | `mise run db:generate` | モデルの変更からマイグレーションを作成 |
 | `mise run db:migrate` | マイグレーションを適用（サーバーの起動時にも適用される） |
-| `mise run storage:up` | 同期を試すための保存先を起動 |
+| `mise run storage:up` | 写真の保存先を起動（`mise run dev` でも起動する） |
 | `mise run check` | 整形、静的検査、テスト。CIと同じ |
 | `mise run fmt` | コードを整形 |
 | `mise run build` | 本番用にビルド |
 
 ## 同期を手元で試す
 
-`mise run storage:up` で、R2の代わりになる保存先（RustFS）を起動する。「年度」の画面で年度を公開し、「同期」の画面で同期先を次のように設定する。
+`mise run dev` で起動する写真の保存先（RustFS）を、R2の代わりにも使える。「年度」の画面で年度を公開し、「同期」の画面で同期先を次のように設定する。
 
 | 項目 | 値 |
 | --- | --- |
@@ -49,7 +49,7 @@ proto/      APIの定義（画面とサーバーで共有）
 schema/     公開JSONのJSON Schema
 backend/    サーバー（Rust、Axum、ConnectRPC、Toasty）
 frontend/   画面（React、Vite）
-deploy/     コンテナと開発用DB
+deploy/     コンテナと、開発用のDBと写真の保存先
 ```
 
 ## 設定
@@ -58,6 +58,10 @@ deploy/     コンテナと開発用DB
 | --- | --- |
 | `DATABASE_URL` | PostgreSQLの接続先。必須 |
 | `SECRET_KEY` | パスワードと同期先の鍵を守る鍵。必須。`openssl rand -base64 32` で作る。変えると、発行済みのパスワードがすべて使えなくなり、同期先の鍵も入れ直しになる |
+| `IMAGE_ENDPOINT` | 写真を保存するS3互換のストレージ（RustFS）のURL。必須 |
+| `IMAGE_BUCKET` | 写真を保存するバケット。必須。先に作っておく |
+| `IMAGE_ACCESS_KEY_ID` | 写真を保存するストレージのアクセスキーID。必須 |
+| `IMAGE_SECRET_ACCESS_KEY` | 写真を保存するストレージのシークレットアクセスキー。必須 |
 | `LISTEN_ADDR` | 待ち受けるアドレス。既定は `127.0.0.1:8080`。`mise run dev` とコンテナでは `0.0.0.0:8080` |
 | `STATIC_DIR` | ビルドした画面の場所。指定するとサーバーが画面も配信する |
 | `TRUST_FORWARDED_FOR` | `true` にすると、接続元を `X-Forwarded-For` から読む。必ずリバースプロキシを通る場合だけ使う |

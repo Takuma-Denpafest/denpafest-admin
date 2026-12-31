@@ -3,6 +3,7 @@ use connectrpc::{RequestContext, Response, ServiceRequest, ServiceResult};
 use super::{parse_id, timestamp};
 use crate::{
     access::Access,
+    bucket::Bucket,
     entity::optional,
     error::AppError,
     model::{Publication, PublicationStatus, PublishFailure, SyncSettings},
@@ -45,7 +46,9 @@ impl Sync {
         let current = Destination::load(settings, self.access.secret())?;
         let keys = [&request.access_key_id, &request.secret_access_key].map(|key| optional(key));
         let (access_key_id, secret_access_key) = match (keys, current) {
-            ([None, None], Some(current)) => (current.access_key_id, current.secret_access_key),
+            ([None, None], Some(Destination(current))) => {
+                (current.access_key_id, current.secret_access_key)
+            }
             ([Some(id), Some(secret)], _) => (id, secret),
             ([None, _], _) => {
                 return Err(AppError::invalid("access_key_id", ErrorReason::Required));
@@ -66,12 +69,12 @@ impl Sync {
                 return Err(AppError::invalid(field, ErrorReason::InvalidValue));
             }
         }
-        Ok(Destination {
+        Ok(Destination(Bucket {
             endpoint,
-            bucket,
+            name: bucket,
             access_key_id,
             secret_access_key,
-        })
+        }))
     }
 }
 
@@ -217,6 +220,7 @@ impl From<PublishFailure> for ErrorReason {
             PublishFailure::DestinationDenied => Self::DestinationDenied,
             PublishFailure::BucketNotFound => Self::BucketNotFound,
             PublishFailure::Interrupted => Self::Interrupted,
+            PublishFailure::ImageUnavailable => Self::ImageStorageFailed,
         }
     }
 }

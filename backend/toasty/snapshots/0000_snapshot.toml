@@ -1,0 +1,88 @@
+version = 1
+
+[schema]
+
+[[schema.tables]]
+id = 0
+name = "festivals"
+primary_key = { columns = [{ table = 0, index = 0 }], index = { table = 0, index = 0 } }
+
+[[schema.tables.columns]]
+id = { table = 0, index = 0 }
+name = "id"
+ty = "Uuid"
+storage_ty = "Uuid"
+
+[[schema.tables.columns]]
+id = { table = 0, index = 1 }
+name = "year"
+ty = "I32"
+storage_ty = { Integer = 4 }
+
+[[schema.tables.columns]]
+id = { table = 0, index = 2 }
+name = "edition"
+ty = "I32"
+storage_ty = { Integer = 4 }
+
+[[schema.tables.columns]]
+id = { table = 0, index = 3 }
+name = "name"
+ty = "String"
+storage_ty = "Text"
+
+[[schema.tables.columns]]
+id = { table = 0, index = 4 }
+name = "theme"
+ty = "String"
+storage_ty = "Text"
+nullable = true
+
+[[schema.tables.columns]]
+id = { table = 0, index = 5 }
+name = "theme_description"
+ty = "String"
+storage_ty = "Text"
+nullable = true
+
+[[schema.tables.columns]]
+id = { table = 0, index = 6 }
+name = "greeting_student"
+ty = "String"
+storage_ty = "Text"
+nullable = true
+
+[[schema.tables.columns]]
+id = { table = 0, index = 7 }
+name = "greeting_principal"
+ty = "String"
+storage_ty = "Text"
+nullable = true
+
+[[schema.tables.columns]]
+id = { table = 0, index = 8 }
+name = "status"
+ty = "String"
+storage_ty = { Enum = { name = "festival_status", variants = [{ name = "preparing" }, { name = "published" }, { name = "closed" }] } }
+
+[[schema.tables.columns]]
+id = { table = 0, index = 9 }
+name = "version"
+ty = "U64"
+storage_ty = { UnsignedInteger = 8 }
+versionable = true
+
+[[schema.tables.indices]]
+id = { table = 0, index = 0 }
+name = "index_festivals_by_id"
+on = 0
+columns = [{ column = { table = 0, index = 0 }, op = "Eq", scope = "Partition" }]
+unique = true
+primary_key = true
+
+[[schema.tables.indices]]
+id = { table = 0, index = 1 }
+name = "index_festivals_by_year"
+on = 0
+columns = [{ column = { table = 0, index = 1 }, op = "Eq", scope = "Partition" }]
+unique = true

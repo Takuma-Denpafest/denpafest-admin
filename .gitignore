@@ -1,0 +1,9 @@
+/target/
+node_modules/
+/frontend/dist/
+/frontend/src/gen/
+/frontend/src/routeTree.gen.ts
+*.tsbuildinfo
+.env
+.env.local
+mise.local.toml

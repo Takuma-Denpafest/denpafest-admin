@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["backend"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.101"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+# モジュールは foo/mod.rs ではなく foo.rs に置く。
+mod_module_files = "deny"
+# 不要になったら気づけるように、allow ではなく理由付きの expect を使う。
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"

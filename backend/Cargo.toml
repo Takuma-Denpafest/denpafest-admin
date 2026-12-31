@@ -1,0 +1,36 @@
+[package]
+name = "denpafest-admin"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+axum = "0.8.9"
+# 1.0前なので版を固定する。更新は1つずつ行う。
+# buffaはconnectrpcが使う版に合わせる（0.10はconnectrpc 0.10と型が合わない）。
+buffa = { version = "=0.9.2", features = ["json"] }
+connectrpc = { version = "=0.10.0", features = ["axum"] }
+http = "1.6.0"
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.28"
+toasty = { version = "=0.12.0", features = ["postgresql", "migration"] }
+tokio = { version = "1.55.1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+# DBのエラーコードを見るためだけに使う。toastyと同じ版にする。
+tokio-postgres = "0.7.19"
+tower-http = { version = "0.7.1", features = ["fs", "request-id", "trace"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+
+[build-dependencies]
+connectrpc-build = "=0.10.0"
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+serde_json = "1.0.158"
+tokio = { version = "1.55.1", features = ["io-util"] }
+tower = { version = "0.5.3", features = ["util"] }

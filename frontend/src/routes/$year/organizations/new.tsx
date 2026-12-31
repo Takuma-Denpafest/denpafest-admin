@@ -1,10 +1,11 @@
 import { createConnectQueryKey, useMutation } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useBlocker } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { type SubmitEvent, useState } from "react";
 import { v7 as uuidv7 } from "uuid";
 import { describeError } from "@/api/errors";
 import { ErrorAlert } from "@/components/ErrorAlert";
+import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -14,12 +15,12 @@ import {
   FieldLegend,
   FieldSet,
 } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { useUnsavedWarning } from "@/components/useUnsavedWarning";
 import { OrganizationService, OrganizationType } from "@/gen/denpafest/admin/v1/organization_pb";
 import { organizationTypeLabels } from "@/organization/labels";
 
-export const Route = createFileRoute("/_app/organizations/new")({ component: NewOrganization });
+export const Route = createFileRoute("/$year/organizations/new")({ component: NewOrganization });
 
 const types = [
   OrganizationType.COMMERCIAL,
@@ -42,17 +43,16 @@ function NewOrganization() {
           cardinality: undefined,
         }),
       });
-      await navigate({ to: "/organizations/$id", params: { id }, ignoreBlocker: true });
+      await navigate({
+        to: "/$year/organizations/$id",
+        params: (prev) => ({ ...prev, id }),
+        ignoreBlocker: true,
+      });
     },
   });
-  const dirty = name !== "" || type !== undefined;
-  useBlocker({
-    shouldBlockFn: () => dirty && !confirm("入力した内容は保存されていません。移動しますか？"),
-    enableBeforeUnload: dirty,
-  });
+  useUnsavedWarning(name !== "" || type !== undefined);
 
   const error = create.error ? describeError(create.error) : undefined;
-  const nameError = error?.field === "name" ? error.message : undefined;
   const typeError = error?.field === "type" ? error.message : undefined;
 
   function submit(event: SubmitEvent) {
@@ -65,21 +65,17 @@ function NewOrganization() {
       <h1 className="text-2xl font-semibold">団体を登録</h1>
       <form onSubmit={submit} className="max-w-md">
         <FieldGroup>
-          <Field data-invalid={!!nameError}>
-            <FieldLabel htmlFor="name">団体名</FieldLabel>
-            <Input
-              id="name"
-              required
-              maxLength={100}
-              autoFocus
-              autoComplete="off"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              aria-invalid={!!nameError}
-              aria-describedby={nameError ? "name-error" : undefined}
-            />
-            {nameError && <FieldError id="name-error">{nameError}</FieldError>}
-          </Field>
+          <TextField
+            id="name"
+            label="団体名"
+            required
+            maxLength={100}
+            autoFocus
+            autoComplete="off"
+            value={name}
+            onChange={setName}
+            error={error?.field === "name" ? error.message : undefined}
+          />
           <FieldSet>
             <FieldLegend variant="label">種類</FieldLegend>
             <RadioGroup

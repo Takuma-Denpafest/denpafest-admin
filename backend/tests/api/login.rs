@@ -1,7 +1,7 @@
 use axum::Router;
 use denpafest_admin::{
     festival,
-    model::{Credential, Festival, FestivalStatus, LoginSession},
+    model::{Credential, Festival, FestivalStatus, LoginSession, Organization},
 };
 use http::header::SET_COOKIE;
 use jiff::Timestamp;
@@ -12,11 +12,13 @@ use uuid::Uuid;
 use crate::support::{Client, TestDb, app, config};
 
 /// 年度と実行委員会を作り、実行委員としてログインする。
-async fn start() -> (TestDb, Db, Router, Client) {
+pub async fn start() -> (TestDb, Db, Router, Client) {
     let (test_db, mut db) = TestDb::create().await;
-    let password = festival::create(&mut db, &config().secret_key, 2027, 1, "テスト電波祭")
+    let secret = config().secret_key;
+    festival::create(&mut db, &secret, Uuid::new_v4(), 2027, 1, "テスト電波祭")
         .await
         .unwrap();
+    let password = festival::admin_password(&mut db, &secret).await.unwrap();
     let app = app(db.clone());
     let mut admin = Client::new(&app);
     admin.log_in(&password).await.ok();
@@ -24,7 +26,7 @@ async fn start() -> (TestDb, Db, Router, Client) {
 }
 
 /// 団体を登録し、IDとパスワードを返す。
-async fn register(admin: &Client, name: &str) -> (String, String) {
+pub async fn register(admin: &Client, name: &str) -> (String, String) {
     let id = Uuid::new_v4().to_string();
     let body = admin
         .call(
@@ -36,7 +38,7 @@ async fn register(admin: &Client, name: &str) -> (String, String) {
     (id, body["password"].as_str().unwrap().to_owned())
 }
 
-async fn session(client: &Client) -> crate::support::Reply {
+pub async fn session(client: &Client) -> crate::support::Reply {
     client.call("AuthService/GetSession", json!({})).await
 }
 
@@ -45,7 +47,7 @@ async fn admin_registers_an_organization_that_can_log_in() {
     let (test_db, _db, app, admin) = start().await;
     let body = session(&admin).await.ok();
     assert_eq!(body["canManageOrganizations"], true);
-    assert_eq!(body["festivalName"], "テスト電波祭");
+    assert_eq!(body["festival"]["name"], "テスト電波祭");
 
     let (id, password) = register(&admin, "模擬店A").await;
     let mut member = Client::new(&app);
@@ -60,7 +62,9 @@ async fn admin_registers_an_organization_that_can_log_in() {
     let body = session(&member).await.ok();
     assert_eq!(body["organization"]["name"], "模擬店A");
     assert_eq!(body["organization"]["id"], id);
-    assert!(body.get("canManageOrganizations").is_none(), "{body}");
+    for key in ["canManageOrganizations", "canCreateFestival"] {
+        assert!(body.get(key).is_none(), "{body}");
+    }
 
     let list = admin
         .call("OrganizationService/ListOrganizations", json!({}))
@@ -111,6 +115,10 @@ async fn members_and_guests_cannot_reach_other_data() {
             json!({ "id": Uuid::new_v4(), "name": "C", "type": "ORGANIZATION_TYPE_COMMERCIAL" }),
         ),
         ("CredentialService/ListPasswords", json!({})),
+        (
+            "FestivalService/CreateFestival",
+            json!({ "id": Uuid::new_v4(), "year": 2028, "edition": 2, "name": "D" }),
+        ),
         (
             "CredentialService/ReissuePassword",
             json!({ "organizationId": own }),
@@ -166,7 +174,7 @@ async fn sessions_end_on_logout_and_expiry() {
     assert_eq!(session(&stolen).await.code(), "unauthenticated");
 
     let mut admin = admin;
-    let password = festival::admin_password(&mut db, &config().secret_key, 2027)
+    let password = festival::admin_password(&mut db, &config().secret_key)
         .await
         .unwrap();
     admin.log_in(&password).await.ok();
@@ -277,7 +285,13 @@ async fn a_login_racing_with_reissue_does_not_survive() {
     let mut member = Client::new(&app);
     member.log_in(&password).await.ok();
     let id: Uuid = id.parse().unwrap();
-    let mut credential = Credential::filter_by_organization_id(id)
+    let organization = Organization::filter_by_id(id)
+        .first()
+        .exec(&mut db)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut credential = Credential::filter_by_id(organization.credential_id)
         .first()
         .exec(&mut db)
         .await

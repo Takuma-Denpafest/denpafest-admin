@@ -23,6 +23,8 @@ enum ErrorReason {
   ERROR_REASON_TOO_LONG = 8;
   // 値の形式や選択肢が正しくない
   ERROR_REASON_INVALID_VALUE = 9;
+  // 同じ値のデータがすでにある
+  ERROR_REASON_ALREADY_EXISTS = 10;
 }
 
 // ConnectのエラーのdetailsにAPIが必ず1つ入れる。

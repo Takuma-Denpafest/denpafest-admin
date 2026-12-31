@@ -22,6 +22,7 @@ const messages: Record<ErrorReason, (info: ErrorInfo) => string> = {
   [ErrorReason.REQUIRED]: () => "入力してください。",
   [ErrorReason.TOO_LONG]: () => "長すぎます。短くしてください。",
   [ErrorReason.INVALID_VALUE]: () => "この値は使えません。",
+  [ErrorReason.ALREADY_EXISTS]: () => "すでに登録されています。",
 };
 
 export function describeError(error: unknown): ApiError {

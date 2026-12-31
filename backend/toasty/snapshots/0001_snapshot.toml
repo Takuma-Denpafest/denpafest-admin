@@ -15,24 +15,18 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 0, index = 1 }
-name = "organization_id"
-ty = "Uuid"
-storage_ty = "Uuid"
-
-[[schema.tables.columns]]
-id = { table = 0, index = 2 }
 name = "password_hmac"
 ty = "Bytes"
 storage_ty = "Blob"
 
 [[schema.tables.columns]]
-id = { table = 0, index = 3 }
+id = { table = 0, index = 2 }
 name = "password_encrypted"
 ty = "Bytes"
 storage_ty = "Blob"
 
 [[schema.tables.columns]]
-id = { table = 0, index = 4 }
+id = { table = 0, index = 3 }
 name = "issued_at"
 ty = "Timestamp"
 storage_ty = { Timestamp = 6 }
@@ -47,16 +41,9 @@ primary_key = true
 
 [[schema.tables.indices]]
 id = { table = 0, index = 1 }
-name = "index_credentials_by_organization_id"
-on = 0
-columns = [{ column = { table = 0, index = 1 }, op = "Eq", scope = "Partition" }]
-unique = true
-
-[[schema.tables.indices]]
-id = { table = 0, index = 2 }
 name = "index_credentials_by_password_hmac"
 on = 0
-columns = [{ column = { table = 0, index = 2 }, op = "Eq", scope = "Partition" }]
+columns = [{ column = { table = 0, index = 1 }, op = "Eq", scope = "Partition" }]
 unique = true
 
 [[schema.tables]]
@@ -225,18 +212,24 @@ storage_ty = "Uuid"
 
 [[schema.tables.columns]]
 id = { table = 3, index = 2 }
+name = "credential_id"
+ty = "Uuid"
+storage_ty = "Uuid"
+
+[[schema.tables.columns]]
+id = { table = 3, index = 3 }
 name = "name"
 ty = "String"
 storage_ty = "Text"
 
 [[schema.tables.columns]]
-id = { table = 3, index = 3 }
+id = { table = 3, index = 4 }
 name = "org_type"
 ty = "String"
 storage_ty = { Enum = { name = "organization_type", variants = [{ name = "commercial" }, { name = "non_commercial" }, { name = "admin" }, { name = "no_booth" }] } }
 
 [[schema.tables.columns]]
-id = { table = 3, index = 4 }
+id = { table = 3, index = 5 }
 name = "version"
 ty = "U64"
 storage_ty = { UnsignedInteger = 8 }
@@ -255,3 +248,9 @@ id = { table = 3, index = 1 }
 name = "index_organizations_by_festival_id"
 on = 3
 columns = [{ column = { table = 3, index = 1 }, op = "Eq", scope = "Partition" }]
+
+[[schema.tables.indices]]
+id = { table = 3, index = 2 }
+name = "index_organizations_by_credential_id"
+on = 3
+columns = [{ column = { table = 3, index = 2 }, op = "Eq", scope = "Partition" }]

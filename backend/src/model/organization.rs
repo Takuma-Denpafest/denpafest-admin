@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use super::Festival;
+use super::{Credential, Festival};
 
 /// 団体。実行委員会も1つの団体として扱う。
 #[derive(Debug, toasty::Model)]
@@ -12,6 +12,11 @@ pub struct Organization {
     pub festival_id: Uuid,
     #[belongs_to]
     pub festival: toasty::Deferred<Festival>,
+
+    #[index]
+    pub credential_id: Uuid,
+    #[belongs_to]
+    pub credential: toasty::Deferred<Credential>,
 
     pub name: String,
     pub org_type: OrganizationType,

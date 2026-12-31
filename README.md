@@ -51,9 +51,9 @@ deploy/     コンテナと開発用DB
 
 ## 年度と実行委員
 
-年度と実行委員会はコマンドで作る。表示されたパスワードでログインし、ほかの団体は画面から登録する。
+最初の年度と実行委員会だけは、コマンドで作る。表示されたパスワードでログインし、次の年度と団体は画面から作る。
 
 ```sh
 denpafest-admin create-festival --year 2027 --edition 30 --name 第30回電波祭
-denpafest-admin admin-password --year 2027  # 実行委員のパスワードをもう一度表示する
+denpafest-admin admin-password  # 実行委員のパスワードをもう一度表示する
 ```

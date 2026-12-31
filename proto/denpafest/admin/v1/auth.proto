@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package denpafest.admin.v1;
 
+import "denpafest/admin/v1/festival.proto";
 import "denpafest/admin/v1/options.proto";
 import "denpafest/admin/v1/organization.proto";
 
@@ -35,8 +36,12 @@ message GetSessionRequest {}
 
 message GetSessionResponse {
   Organization organization = 1;
-  // 年度の名称
-  string festival_name = 2;
+  // 操作している年度
+  Festival festival = 2;
   // 団体の一覧とパスワードを扱えるか
   bool can_manage_organizations = 3;
+  // 開ける年度。新しい順
+  repeated Festival festivals = 4;
+  // 年度を作れるか
+  bool can_create_festival = 5;
 }

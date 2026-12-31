@@ -39,7 +39,7 @@ pub enum Command {
     Serve,
     /// マイグレーションだけを適用する
     Migrate,
-    /// 年度と実行委員会を作り、実行委員のパスワードを表示する
+    /// 最初の年度と実行委員会を作り、実行委員のパスワードを表示する
     CreateFestival {
         /// 開催年
         #[arg(long)]
@@ -52,9 +52,5 @@ pub enum Command {
         name: String,
     },
     /// 実行委員のパスワードを表示する
-    AdminPassword {
-        /// 開催年
-        #[arg(long)]
-        year: i32,
-    },
+    AdminPassword,
 }

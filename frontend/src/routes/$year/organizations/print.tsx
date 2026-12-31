@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CredentialService } from "@/gen/denpafest/admin/v1/credential_pb";
 
-export const Route = createFileRoute("/_app/organizations/print")({
+export const Route = createFileRoute("/$year/organizations/print")({
   validateSearch: (search): { id?: string } =>
     typeof search.id === "string" ? { id: search.id } : {},
   component: PrintPasswords,
@@ -45,7 +45,11 @@ function PrintPasswords() {
       {items?.length === 0 && (
         <p>
           配布する団体がまだありません。
-          <Link to="/organizations/new" className="underline underline-offset-4">
+          <Link
+            from={Route.fullPath}
+            to="/$year/organizations/new"
+            className="underline underline-offset-4"
+          >
             団体を登録
           </Link>
         </p>
@@ -64,7 +68,7 @@ function PrintPasswords() {
               <dd className="font-mono text-2xl">{item.password}</dd>
             </dl>
             <p className="text-sm">
-              {session?.festivalName}
+              {session?.festival?.name}
               の管理アプリです。学内のネットワークから開いてください。パスワードは団体の外に教えないでください。
             </p>
           </section>

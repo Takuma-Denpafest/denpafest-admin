@@ -25,6 +25,12 @@ action listOrganizations, viewPasswords appliesTo {
   resource: Festival,
 };
 
+// 対象は、操作している年度。確定済みの年度からでも次の年度を作れる。
+action createFestival appliesTo {
+  principal: Organization,
+  resource: Festival,
+};
+
 action createOrganization in [change] appliesTo {
   principal: Organization,
   resource: Festival,

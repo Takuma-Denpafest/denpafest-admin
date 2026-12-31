@@ -1,11 +1,11 @@
 use connectrpc::{RequestContext, Response, ServiceRequest, ServiceResult};
 
-use super::{by_name, parse_id};
+use super::{parse_id, validate_name};
 use crate::{
     access::Access,
     credential,
     error::AppError,
-    model::{Credential, Organization, OrganizationType},
+    model::{Organization, OrganizationType},
     proto::denpafest::admin::v1::{
         self as pb, CreateOrganizationRequest, CreateOrganizationResponse, ErrorReason,
         GetOrganizationRequest, GetOrganizationResponse, ListOrganizationsRequest,
@@ -13,8 +13,6 @@ use crate::{
     },
     secret::SecretKey,
 };
-
-const MAX_NAME_CHARS: usize = 100;
 
 pub struct Organizations {
     pub access: Access,
@@ -32,23 +30,19 @@ impl OrganizationService for Organizations {
         _req: ServiceRequest<'_, ListOrganizationsRequest>,
     ) -> ServiceResult<ListOrganizationsResponse> {
         let mut auth = self.access.festival(&ctx).await?;
-        let mut credentials = Credential::filter(
-            Credential::fields()
-                .organization()
-                .festival_id()
-                .eq(auth.resource),
-        )
-        .include(Credential::fields().organization())
-        .exec(&mut auth.db)
-        .await
-        .map_err(AppError::from)?;
-        credentials.sort_by(by_name);
+        let mut organizations = Organization::filter_by_festival_id(auth.resource)
+            .include(Organization::fields().credential())
+            .exec(&mut auth.db)
+            .await
+            .map_err(AppError::from)?;
+        organizations.sort_by(|a, b| a.name.cmp(&b.name));
         Response::ok(ListOrganizationsResponse {
-            items: credentials
+            items: organizations
                 .iter()
-                .map(|credential| Item {
-                    organization: Some(credential.organization.get().into()).into(),
-                    password_issued_at: Some(timestamp(credential.issued_at)).into(),
+                .map(|organization| Item {
+                    organization: Some(organization.into()).into(),
+                    password_issued_at: Some(timestamp(organization.credential.get().issued_at))
+                        .into(),
                     ..Default::default()
                 })
                 .collect(),
@@ -93,7 +87,9 @@ impl OrganizationService for Organizations {
                     && existing.name == name
                     && existing.org_type == org_type =>
             {
-                let password = credential::password(&mut auth.db, &self.secret, id).await?;
+                let password =
+                    credential::password(&mut auth.db, &self.secret, existing.credential_id)
+                        .await?;
                 (existing, password)
             }
             Some(_) => {
@@ -123,24 +119,7 @@ impl OrganizationService for Organizations {
     }
 }
 
-fn validate_name(name: &str) -> Result<&str, AppError> {
-    let name = name.trim();
-    let reason = if name.is_empty() {
-        ErrorReason::Required
-    } else if name.chars().count() > MAX_NAME_CHARS {
-        ErrorReason::TooLong
-    } else if name.chars().any(char::is_control) {
-        ErrorReason::InvalidValue
-    } else {
-        return Ok(name);
-    };
-    Err(AppError::InvalidInput {
-        field: "name",
-        reason,
-    })
-}
-
-/// 実行委員の団体は年度に1つで、コマンドで作る。画面からは増やせない。
+/// 実行委員会は年度に1つで、年度と一緒に作る。ここでは増やせない。
 fn validate_type(value: Option<pb::OrganizationType>) -> Result<OrganizationType, AppError> {
     let reason = match value {
         Some(pb::OrganizationType::Commercial) => return Ok(OrganizationType::Commercial),

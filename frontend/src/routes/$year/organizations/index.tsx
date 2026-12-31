@@ -16,7 +16,7 @@ import {
 import { OrganizationService } from "@/gen/denpafest/admin/v1/organization_pb";
 import { formatDateTime, organizationTypeLabels } from "@/organization/labels";
 
-export const Route = createFileRoute("/_app/organizations/")({
+export const Route = createFileRoute("/$year/organizations/")({
   validateSearch: (search): { q?: string } =>
     typeof search.q === "string" && search.q ? { q: search.q } : {},
   component: OrganizationList,
@@ -37,10 +37,14 @@ function OrganizationList() {
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-2xl font-semibold">団体</h1>
-        <Link to="/organizations/print" className={buttonVariants({ variant: "outline" })}>
+        <Link
+          from={Route.fullPath}
+          to="/$year/organizations/print"
+          className={buttonVariants({ variant: "outline" })}
+        >
           パスワードを印刷
         </Link>
-        <Link to="/organizations/new" className={buttonVariants()}>
+        <Link from={Route.fullPath} to="/$year/organizations/new" className={buttonVariants()}>
           団体を登録
         </Link>
       </div>
@@ -72,8 +76,9 @@ function OrganizationList() {
                   <TableRow key={organization.id} className="relative">
                     <TableCell className="truncate" title={organization.name}>
                       <Link
-                        to="/organizations/$id"
-                        params={{ id: organization.id }}
+                        from={Route.fullPath}
+                        to="/$year/organizations/$id"
+                        params={(prev) => ({ ...prev, id: organization.id })}
                         className="font-medium underline decoration-border underline-offset-4 after:absolute after:inset-0"
                       >
                         {organization.name}

@@ -59,7 +59,7 @@ impl SecretKey {
     }
 
     /// パスワードを暗号化する。別の団体の行へ写しても復号できないように、団体のIDと結び付ける。
-    pub fn encrypt(&self, organization_id: Uuid, password: &str) -> anyhow::Result<Vec<u8>> {
+    pub fn encrypt(&self, credential_id: Uuid, password: &str) -> anyhow::Result<Vec<u8>> {
         let nonce: [u8; NONCE_LEN] = rand::random();
         let ciphertext = self
             .cipher()
@@ -67,14 +67,14 @@ impl SecretKey {
                 &XNonce::from(nonce),
                 Payload {
                     msg: password.as_bytes(),
-                    aad: organization_id.as_bytes(),
+                    aad: credential_id.as_bytes(),
                 },
             )
             .map_err(|_| anyhow!("failed to encrypt a password"))?;
         Ok([nonce.as_slice(), &ciphertext].concat())
     }
 
-    pub fn decrypt(&self, organization_id: Uuid, encrypted: &[u8]) -> anyhow::Result<String> {
+    pub fn decrypt(&self, credential_id: Uuid, encrypted: &[u8]) -> anyhow::Result<String> {
         let (nonce, ciphertext) = encrypted
             .split_first_chunk::<NONCE_LEN>()
             .context("encrypted password is too short")?;
@@ -84,7 +84,7 @@ impl SecretKey {
                 &XNonce::from(*nonce),
                 Payload {
                     msg: ciphertext,
-                    aad: organization_id.as_bytes(),
+                    aad: credential_id.as_bytes(),
                 },
             )
             .map_err(|_| anyhow!("failed to decrypt a password; was SECRET_KEY changed?"))?;
@@ -152,7 +152,7 @@ mod tests {
     }
 
     #[test]
-    fn encrypted_password_is_bound_to_the_organization_and_key() {
+    fn encrypted_password_is_bound_to_the_credential_and_key() {
         let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
         let encrypted = key(1).encrypt(a, "secret").unwrap();
         assert_eq!(key(1).decrypt(a, &encrypted).unwrap(), "secret");

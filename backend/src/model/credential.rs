@@ -1,18 +1,11 @@
 use jiff::Timestamp;
 use uuid::Uuid;
 
-use super::Organization;
-
-/// 団体のパスワード。1団体に1つだけ持つ。
+/// 団体のパスワード。1団体に1つだけ持つ。実行委員会は全年度で同じものを使う。
 #[derive(Debug, toasty::Model)]
 pub struct Credential {
     #[key]
     pub id: Uuid,
-
-    #[unique]
-    pub organization_id: Uuid,
-    #[belongs_to]
-    pub organization: toasty::Deferred<Organization>,
 
     /// ログイン時の照合に使う値
     #[unique]

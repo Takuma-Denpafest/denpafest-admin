@@ -6,6 +6,6 @@ name = "0000_create_festivals.sql"
 snapshot_name = "0000_snapshot.toml"
 
 [[migrations]]
-id = 1857757841060957838
+id = 9100821066339879042
 name = "0001_create_organizations_and_credentials.sql"
 snapshot_name = "0001_snapshot.toml"

@@ -1,12 +1,12 @@
 use connectrpc::{RequestContext, Response, ServiceRequest, ServiceResult};
 use uuid::Uuid;
 
-use super::{by_name, parse_id};
+use super::parse_id;
 use crate::{
     access::Access,
     credential,
     error::AppError,
-    model::Credential,
+    model::Organization,
     proto::denpafest::admin::v1::{
         CredentialService, ListPasswordsRequest, ListPasswordsResponse, ReissuePasswordRequest,
         ReissuePasswordResponse, list_passwords_response::Item,
@@ -37,31 +37,26 @@ impl CredentialService for Credentials {
             .collect::<Result<Vec<Uuid>, _>>()?;
 
         // 年度で絞るので、ほかの年度の団体を指定しても返さない。
-        let mut query = Credential::filter(
-            Credential::fields()
-                .organization()
-                .festival_id()
-                .eq(auth.resource),
-        );
+        let mut query = Organization::filter_by_festival_id(auth.resource);
         if !ids.is_empty() {
-            query = query.filter(Credential::fields().organization_id().in_list(ids));
+            query = query.filter(Organization::fields().id().in_list(ids));
         }
-        let mut credentials = query
-            .include(Credential::fields().organization())
+        let mut organizations = query
+            .include(Organization::fields().credential())
             .exec(&mut auth.db)
             .await
             .map_err(AppError::from)?;
-        credentials.sort_by(by_name);
-        let items = credentials
-            .iter()
-            .map(|credential| {
-                let organization = credential.organization.get();
+        organizations.sort_by(|a, b| a.name.cmp(&b.name));
+        let items = organizations
+            .into_iter()
+            .map(|organization| {
+                let credential = organization.credential.get();
                 Ok(Item {
-                    organization_id: organization.id.to_string(),
-                    organization_name: organization.name.clone(),
                     password: self
                         .secret
-                        .decrypt(organization.id, &credential.password_encrypted)?,
+                        .decrypt(credential.id, &credential.password_encrypted)?,
+                    organization_id: organization.id.to_string(),
+                    organization_name: organization.name,
                     ..Default::default()
                 })
             })
@@ -84,7 +79,7 @@ impl CredentialService for Credentials {
         let password = credential::reissue(
             &mut auth.db,
             &self.secret,
-            auth.resource.id,
+            auth.resource.credential_id,
             auth.principal.session_id,
         )
         .await?;

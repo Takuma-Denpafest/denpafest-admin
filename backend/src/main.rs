@@ -6,6 +6,7 @@ use denpafest_admin::{
     db, festival, http,
 };
 use tracing_subscriber::EnvFilter;
+use uuid::Uuid;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -38,14 +39,14 @@ async fn run(Cli { config, command }: Cli) -> anyhow::Result<()> {
             edition,
             name,
         } => {
-            let password =
-                festival::create(&mut db, &config.secret_key, year, edition, &name).await?;
-            println!("{password}");
+            let (db, secret) = (&mut db, &config.secret_key);
+            festival::create(db, secret, Uuid::now_v7(), year, edition, &name).await?;
+            println!("{}", festival::admin_password(db, secret).await?);
         }
-        Command::AdminPassword { year } => {
+        Command::AdminPassword => {
             println!(
                 "{}",
-                festival::admin_password(&mut db, &config.secret_key, year).await?
+                festival::admin_password(&mut db, &config.secret_key).await?
             );
         }
     }

@@ -16,7 +16,7 @@ use cedar_policy::{
     PolicySet, Request, RestrictedExpression, Schema, ValidationMode, Validator,
 };
 use connectrpc::RequestContext;
-use http::header::COOKIE;
+use http::{HeaderValue, header::COOKIE};
 use jiff::Timestamp;
 use toasty::Db;
 use uuid::Uuid;
@@ -24,11 +24,13 @@ use uuid::Uuid;
 use crate::{
     error::AppError,
     model::{Festival, FestivalStatus, LoginSession, Organization, OrganizationType},
-    proto::denpafest::admin::v1::{ACCESS, access},
+    proto::denpafest::admin::v1::{self as pb, ACCESS, access},
     secret::hash_session_token,
 };
 
 pub const SESSION_COOKIE: &str = "session";
+/// 操作する年度の開催年を入れるヘッダー
+const FESTIVAL_YEAR: &str = "festival-year";
 
 const DESCRIPTOR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/descriptor.bin"));
 const PACKAGE: &str = "denpafest.admin.v1";
@@ -55,8 +57,22 @@ struct Inner {
 #[derive(Debug)]
 pub struct Principal {
     pub session_id: Uuid,
-    /// 年度（`festival`）も読み込み済み
+    /// 操作している年度の団体。年度（`festival`）も読み込み済み
     pub organization: Organization,
+    /// 同じパスワードで開ける、ほかの年度の団体
+    others: Vec<Organization>,
+}
+
+impl Principal {
+    /// 開ける年度。新しい順
+    pub fn festivals(&self) -> Vec<pb::Festival> {
+        let mut festivals: Vec<_> = std::iter::once(&self.organization)
+            .chain(&self.others)
+            .map(|organization| organization.festival.get().into())
+            .collect();
+        festivals.sort_by_key(|festival: &pb::Festival| std::cmp::Reverse(festival.year));
+        festivals
+    }
 }
 
 /// 権限の判定を通った操作。`resource` は操作の対象。
@@ -110,7 +126,13 @@ impl Access {
         let action = self.action(ctx)?;
         let mut db = self.0.db.clone();
         let principal = authenticate(&mut db, ctx).await?;
+        // 開いている年度と違う年度のデータは、取り違えを防ぐために見つからないものとして扱う。
         let resource = Organization::filter_by_id(id)
+            .filter(
+                Organization::fields()
+                    .festival_id()
+                    .eq(principal.organization.festival_id),
+            )
             .include(Organization::fields().festival())
             .first()
             .exec(&mut db)
@@ -188,33 +210,62 @@ pub fn session_token(ctx: &RequestContext) -> Option<&str> {
 async fn authenticate(db: &mut Db, ctx: &RequestContext) -> Result<Principal, AppError> {
     let token = session_token(ctx).ok_or(AppError::NotLoggedIn)?;
     let session = LoginSession::filter_by_token_hash(hash_session_token(token))
-        .include(
-            LoginSession::fields()
-                .credential()
-                .organization()
-                .festival(),
-        )
+        .include(LoginSession::fields().credential())
         .first()
         .exec(db)
         .await?
         .filter(|session| session.expires_at > Timestamp::now())
         .ok_or(AppError::NotLoggedIn)?;
-    let credential = session.credential.into_inner();
-    let current = session.password_issued_at == credential.issued_at;
-    let organization = credential.organization.into_inner();
-    if !current || !can_log_in(&organization) {
+    if session.password_issued_at != session.credential.get().issued_at {
         return Err(AppError::NotLoggedIn);
     }
+    let mut others = open_organizations(db, session.credential_id).await?;
+    if others.is_empty() {
+        return Err(AppError::NotLoggedIn);
+    }
+    let selected = select_year(&others, ctx.header(FESTIVAL_YEAR))?;
     Ok(Principal {
         session_id: session.id,
-        organization,
+        organization: others.swap_remove(selected),
+        others,
     })
 }
 
+/// パスワードで開ける団体を、年度とともに返す。
+///
 /// 確定した年度の団体のパスワードは使えない。実行委員は内容を見るために使える。
-pub fn can_log_in(organization: &Organization) -> bool {
-    organization.org_type == OrganizationType::Admin
-        || organization.festival.get().status != FestivalStatus::Closed
+pub async fn open_organizations(
+    db: &mut Db,
+    credential_id: Uuid,
+) -> Result<Vec<Organization>, AppError> {
+    let mut organizations = Organization::filter_by_credential_id(credential_id)
+        .include(Organization::fields().festival())
+        .exec(db)
+        .await?;
+    organizations.retain(|organization| {
+        organization.org_type == OrganizationType::Admin
+            || organization.festival.get().status != FestivalStatus::Closed
+    });
+    Ok(organizations)
+}
+
+/// 指定された年度の位置を返す。指定がなければ公開中の年度、なければ最も新しい年度を選ぶ。
+fn select_year(
+    organizations: &[Organization],
+    year: Option<&HeaderValue>,
+) -> Result<usize, AppError> {
+    let festivals = organizations.iter().map(|o| o.festival.get()).enumerate();
+    let selected = if let Some(year) = year {
+        let year: Option<i32> = year.to_str().ok().and_then(|year| year.parse().ok());
+        festivals
+            .into_iter()
+            .find(|(_, festival)| Some(festival.year) == year)
+    } else {
+        festivals
+            .into_iter()
+            .max_by_key(|(_, f)| (f.status == FestivalStatus::Published, f.year))
+    };
+    selected.map(|(index, _)| index).ok_or(AppError::NotFound)
 }
 
 /// 操作の対象
@@ -400,6 +451,8 @@ mod tests {
             id: Uuid::new_v4(),
             festival_id: festival.id,
             festival: festival.into(),
+            credential_id: Uuid::from_u128(2),
+            credential: toasty::Deferred::default(),
             name: "テスト".to_owned(),
             org_type,
             version: 1,
@@ -456,6 +509,9 @@ mod tests {
                     "{action}"
                 );
             }
+        }
+        for status in [Preparing, Published, Closed] {
+            assert_eq!(decide("createFestival", status), ["allow", "deny", "deny"]);
         }
         for action in ["createOrganization", "reissuePassword"] {
             assert_eq!(decide(action, Closed), ["locked"; 3], "{action}");

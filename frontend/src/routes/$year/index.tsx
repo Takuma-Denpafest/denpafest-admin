@@ -2,11 +2,12 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useSession } from "@/auth/session";
 import { organizationTypeLabels } from "@/organization/labels";
 
-export const Route = createFileRoute("/_app/")({ component: Home });
+export const Route = createFileRoute("/$year/")({ component: Home });
 
 function Home() {
   const { data } = useSession();
-  if (data?.canManageOrganizations) return <Navigate to="/organizations" replace />;
+  if (data?.canManageOrganizations)
+    return <Navigate from={Route.fullPath} to="/$year/organizations" replace />;
   if (!data?.organization) return null;
   return (
     <>

@@ -1,29 +1,59 @@
-//! 最初の年度と実行委員を作るコマンドの処理
+//! 年度の作成。RPCとコマンドの両方から使う。
 
-use anyhow::{Context, ensure};
+use anyhow::Context;
 use toasty::Db;
 use uuid::Uuid;
 
 use crate::{
     credential,
-    model::{Festival, FestivalStatus, Organization, OrganizationType},
+    error::AppError,
+    model::{Credential, Festival, FestivalStatus, Organization, OrganizationType},
+    proto::denpafest::admin::v1::ErrorReason,
     secret::SecretKey,
 };
 
-/// 年度と実行委員会を作り、実行委員のパスワードを返す。
+/// 年度と、その年度の実行委員会を作る。
+///
+/// 実行委員のパスワードは全年度で共通。最初の年度を作るときだけ発行する。
 pub async fn create(
     db: &mut Db,
     secret: &SecretKey,
+    id: Uuid,
     year: i32,
     edition: i32,
     name: &str,
-) -> anyhow::Result<String> {
-    let existing = Festival::filter_by_year(year).first().exec(db).await?;
-    ensure!(existing.is_none(), "festival {year} already exists");
+) -> Result<Festival, AppError> {
+    let invalid = |field, reason| Err(AppError::InvalidInput { field, reason });
+    if let Some(existing) = Festival::filter_by_id(id).first().exec(db).await? {
+        // 応答が届かずに送り直した場合。作成済みの内容を返す。
+        let same = existing.year == year && existing.edition == edition && existing.name == name;
+        return if same {
+            Ok(existing)
+        } else {
+            invalid("id", ErrorReason::InvalidValue)
+        };
+    }
 
+    match insert(db, secret, id, year, edition, name).await {
+        // 同じ年を同時に作った場合も含めて、一意制約で見つける。
+        Err(AppError::Db(_)) if year_exists(db, year).await? => {
+            invalid("year", ErrorReason::AlreadyExists)
+        }
+        result => result,
+    }
+}
+
+async fn insert(
+    db: &mut Db,
+    secret: &SecretKey,
+    id: Uuid,
+    year: i32,
+    edition: i32,
+    name: &str,
+) -> Result<Festival, AppError> {
     let mut tx = db.transaction().await?;
     let festival = toasty::create!(Festival {
-        id: Uuid::now_v7(),
+        id: id,
         year: year,
         edition: edition,
         name: name,
@@ -31,30 +61,45 @@ pub async fn create(
     })
     .exec(&mut tx)
     .await?;
-    let (_, password) = credential::create_organization(
-        &mut tx,
-        secret,
-        Uuid::now_v7(),
-        festival.id,
-        "実行委員会",
-        OrganizationType::Admin,
-    )
+    let credential_id = match admin_credential(&mut tx).await? {
+        Some(credential) => credential.id,
+        None => credential::issue(&mut tx, secret).await?.0,
+    };
+    toasty::create!(Organization {
+        id: Uuid::now_v7(),
+        festival_id: id,
+        credential_id: credential_id,
+        name: "実行委員会",
+        org_type: OrganizationType::Admin,
+    })
+    .exec(&mut tx)
     .await?;
     tx.commit().await?;
-    Ok(password)
+    Ok(festival)
 }
 
-/// 年度の実行委員のパスワードを返す。
-pub async fn admin_password(db: &mut Db, secret: &SecretKey, year: i32) -> anyhow::Result<String> {
-    let admin = Organization::filter(Organization::fields().festival().year().eq(year))
-        .filter(
-            Organization::fields()
-                .org_type()
-                .eq(OrganizationType::Admin),
-        )
-        .first()
-        .exec(db)
+async fn year_exists(db: &mut Db, year: i32) -> Result<bool, AppError> {
+    let existing = Festival::filter_by_year(year).first().exec(db).await?;
+    Ok(existing.is_some())
+}
+
+/// 実行委員のパスワードを返す。
+pub async fn admin_password(db: &mut Db, secret: &SecretKey) -> anyhow::Result<String> {
+    let credential = admin_credential(db)
         .await?
-        .with_context(|| format!("festival {year} has no admin organization"))?;
-    Ok(credential::password(db, secret, admin.id).await?)
+        .context("no festival exists yet; run create-festival first")?;
+    secret.decrypt(credential.id, &credential.password_encrypted)
+}
+
+async fn admin_credential(db: &mut impl toasty::Executor) -> Result<Option<Credential>, AppError> {
+    let admin = Organization::filter(
+        Organization::fields()
+            .org_type()
+            .eq(OrganizationType::Admin),
+    )
+    .include(Organization::fields().credential())
+    .first()
+    .exec(db)
+    .await?;
+    Ok(admin.map(|admin| admin.credential.into_inner()))
 }

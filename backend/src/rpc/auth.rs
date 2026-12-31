@@ -10,7 +10,7 @@ use toasty::Db;
 use uuid::Uuid;
 
 use crate::{
-    access::{Access, SESSION_COOKIE, can_log_in, session_token},
+    access::{Access, SESSION_COOKIE, open_organizations, session_token},
     error::AppError,
     http::ClientIp,
     login_limiter::LoginLimiter,
@@ -46,14 +46,17 @@ impl Auth {
             return Err(AppError::TooManyLoginAttempts { retry_after });
         }
         let credential = Credential::filter_by_password_hmac(self.secret.password_hmac(password)?)
-            .include(Credential::fields().organization().festival())
             .first()
             .exec(db)
-            .await?
-            .filter(|credential| can_log_in(credential.organization.get()));
-        let Some(credential) = credential else {
-            self.limiter.record_failure(ip, Instant::now());
-            return Err(AppError::InvalidPassword);
+            .await?;
+        let credential = match credential {
+            Some(credential) if !open_organizations(db, credential.id).await?.is_empty() => {
+                credential
+            }
+            _ => {
+                self.limiter.record_failure(ip, Instant::now());
+                return Err(AppError::InvalidPassword);
+            }
         };
 
         let now = Timestamp::now();
@@ -123,11 +126,13 @@ impl AuthService for Auth {
     ) -> ServiceResult<GetSessionResponse> {
         let principal = self.access.own_organization(&ctx).await?.principal;
         Response::ok(GetSessionResponse {
+            organization: Some((&principal.organization).into()).into(),
+            festival: Some(principal.organization.festival.get().into()).into(),
+            festivals: principal.festivals(),
             can_manage_organizations: self
                 .access
                 .can_on_festival(&principal, "listOrganizations")?,
-            organization: Some((&principal.organization).into()).into(),
-            festival_name: principal.organization.festival.into_inner().name,
+            can_create_festival: self.access.can_on_festival(&principal, "createFestival")?,
             ..Default::default()
         })
     }

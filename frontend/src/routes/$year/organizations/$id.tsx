@@ -20,7 +20,7 @@ import { OrganizationService } from "@/gen/denpafest/admin/v1/organization_pb";
 import { CopyButton } from "@/organization/CopyButton";
 import { organizationTypeLabels } from "@/organization/labels";
 
-export const Route = createFileRoute("/_app/organizations/$id")({ component: OrganizationDetail });
+export const Route = createFileRoute("/$year/organizations/$id")({ component: OrganizationDetail });
 
 function OrganizationDetail() {
   const { id } = Route.useParams();
@@ -29,7 +29,11 @@ function OrganizationDetail() {
 
   return (
     <>
-      <Link to="/organizations" className="text-sm underline underline-offset-4">
+      <Link
+        from={Route.fullPath}
+        to="/$year/organizations"
+        className="text-sm underline underline-offset-4"
+      >
         団体の一覧に戻る
       </Link>
       {result.isPending && <Skeleton className="h-48 max-w-md" />}
@@ -78,7 +82,8 @@ function Password({ id, name }: { id: string; name: string }) {
           <CopyButton target={target} label="パスワードをコピー" />
           <div className="flex flex-wrap gap-3 pt-3">
             <Link
-              to="/organizations/print"
+              from={Route.fullPath}
+              to="/$year/organizations/print"
               search={{ id }}
               className={buttonVariants({ variant: "outline" })}
             >

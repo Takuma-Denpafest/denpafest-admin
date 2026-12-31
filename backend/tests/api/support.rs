@@ -31,6 +31,7 @@ pub struct Client {
     app: Router,
     cookie: Option<String>,
     ip: &'static str,
+    year: Option<&'static str>,
 }
 
 pub struct Reply {
@@ -45,11 +46,18 @@ impl Client {
             app: app.clone(),
             cookie: None,
             ip: "10.0.0.1",
+            year: None,
         }
     }
 
     pub fn with_ip(mut self, ip: &'static str) -> Self {
         self.ip = ip;
+        self
+    }
+
+    /// 操作する年度を選ぶ。
+    pub fn with_year(mut self, year: &'static str) -> Self {
+        self.year = Some(year);
         self
     }
 
@@ -60,6 +68,9 @@ impl Client {
             .header("x-forwarded-for", format!("192.0.2.1, {}", self.ip));
         if let Some(cookie) = &self.cookie {
             request = request.header(header::COOKIE, cookie);
+        }
+        if let Some(year) = self.year {
+            request = request.header("festival-year", year);
         }
         let response = self
             .app

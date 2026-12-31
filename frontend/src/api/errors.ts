@@ -5,6 +5,7 @@ export type ApiError = {
   message: string;
   /** 入力の誤りのとき、該当する項目（protoの項目名） */
   field?: string;
+  reason?: ErrorReason;
   notLoggedIn: boolean;
 };
 
@@ -23,7 +24,22 @@ const messages: Record<ErrorReason, (info: ErrorInfo) => string> = {
   [ErrorReason.TOO_LONG]: () => "長すぎます。短くしてください。",
   [ErrorReason.INVALID_VALUE]: () => "この値は使えません。",
   [ErrorReason.ALREADY_EXISTS]: () => "すでに登録されています。",
+  [ErrorReason.CONFLICT]: () =>
+    "ほかの人が先に変更しました。最新の内容を確かめてから、もう一度操作してください。",
+  [ErrorReason.IN_USE]: (info) => `${quote(info.related)}で使われています。`,
+  [ErrorReason.MISSING_REFERENCE]: (info) =>
+    `使っていた${quote(info.related)}が削除されています。ほかのものを選ぶか、先に元に戻してください。`,
+  [ErrorReason.ENDS_BEFORE_START]: () => "開始より後の時刻にしてください。",
+  [ErrorReason.OUTSIDE_FESTIVAL_YEAR]: () => "この年度の日付にしてください。",
 };
+
+const MAX_NAMES = 5;
+
+function quote(names: string[]) {
+  if (names.length === 0) return "もの";
+  const shown = names.slice(0, MAX_NAMES).map((name) => `「${name}」`);
+  return shown.join("") + (names.length > MAX_NAMES ? `など${names.length}件` : "");
+}
 
 export function describeError(error: unknown): ApiError {
   const connectError = ConnectError.from(error);
@@ -32,6 +48,7 @@ export function describeError(error: unknown): ApiError {
     return {
       message: messages[info.reason](info),
       field: info.field || undefined,
+      reason: info.reason,
       notLoggedIn: info.reason === ErrorReason.NOT_LOGGED_IN,
     };
   }

@@ -16,8 +16,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatDateTime } from "@/content/dates";
 import { OrganizationService } from "@/gen/denpafest/admin/v1/organization_pb";
-import { formatDateTime, organizationTypeLabels } from "@/organization/labels";
+import { organizationTypeLabels } from "@/organization/labels";
 
 export const Route = createFileRoute("/$year/organizations/")({
   validateSearch: (search): { q?: string } =>

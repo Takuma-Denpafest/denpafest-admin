@@ -1,5 +1,13 @@
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { CalendarDaysIcon, ChevronsUpDownIcon, UsersIcon } from "lucide-react";
+import {
+  ArchiveIcon,
+  CalendarDaysIcon,
+  ChevronsUpDownIcon,
+  HistoryIcon,
+  MapPinIcon,
+  StoreIcon,
+  UsersIcon,
+} from "lucide-react";
 import { LogoutButton } from "@/auth/LogoutButton";
 import { useSession } from "@/auth/session";
 import {
@@ -21,19 +29,35 @@ import {
 } from "@/components/ui/sidebar";
 import { festivalStatusLabels } from "@/festival/labels";
 import type { Festival } from "@/gen/denpafest/admin/v1/festival_pb";
+import { type Organization, OrganizationType } from "@/gen/denpafest/admin/v1/organization_pb";
 
 const route = getRouteApi("/$year");
 
-const pages = [
+const adminPages = [
   { to: "/$year/organizations", label: "団体", icon: UsersIcon },
-  { to: "/$year/festivals", label: "年度", icon: CalendarDaysIcon },
+  { to: "/$year/booths", label: "出展", icon: StoreIcon },
+  { to: "/$year/locations", label: "場所", icon: MapPinIcon },
+  { to: "/$year/days", label: "開催日", icon: CalendarDaysIcon },
+  { to: "/$year/festivals", label: "年度", icon: ArchiveIcon },
+  { to: "/$year/audit", label: "監査ログ", icon: HistoryIcon },
 ] as const;
+
+/** 団体の人が使う画面。自分の団体のデータだけを扱う */
+function memberPages({ id, type }: Organization) {
+  return [
+    ...(type === OrganizationType.NO_BOOTH
+      ? []
+      : [{ to: "/$year/booths", label: "出展", icon: StoreIcon } as const]),
+    { to: "/$year/organizations/$id", id, label: "団体の情報", icon: UsersIcon } as const,
+  ];
+}
 
 export function AppSidebar() {
   const session = useSession().data;
   const { year } = route.useParams();
   const { setOpenMobile } = useSidebar();
-  if (!session?.festival) return null;
+  if (!session?.festival || !session.organization) return null;
+  const pages = session.canManageOrganizations ? adminPages : memberPages(session.organization);
 
   return (
     <Sidebar>
@@ -41,27 +65,29 @@ export function AppSidebar() {
         <YearSwitcher current={session.festival} festivals={session.festivals} />
       </SidebarHeader>
       <SidebarContent>
-        {session.canManageOrganizations && (
-          <SidebarGroup>
-            <nav>
-              <SidebarMenu>
-                {pages.map(({ to, label, icon: Icon }) => (
-                  <SidebarMenuItem key={to}>
-                    <SidebarMenuButton
-                      className="aria-[current=page]:bg-sidebar-accent"
-                      render={
-                        <Link to={to} params={{ year }} onClick={() => setOpenMobile(false)} />
-                      }
-                    >
-                      <Icon />
-                      {label}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </nav>
-          </SidebarGroup>
-        )}
+        <SidebarGroup>
+          <nav>
+            <SidebarMenu>
+              {pages.map(({ label, icon: Icon, ...link }) => (
+                <SidebarMenuItem key={link.to}>
+                  <SidebarMenuButton
+                    className="aria-[current=page]:bg-sidebar-accent"
+                    render={
+                      <Link
+                        to={link.to}
+                        params={{ year, id: "id" in link ? link.id : "" }}
+                        onClick={() => setOpenMobile(false)}
+                      />
+                    }
+                  >
+                    <Icon />
+                    {label}
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </nav>
+        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="flex-row items-center justify-between border-t p-3">
         <span className="truncate pl-1 text-sm" title={session.organization?.name}>

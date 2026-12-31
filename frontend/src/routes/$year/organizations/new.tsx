@@ -18,16 +18,13 @@ import {
 } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useUnsavedWarning } from "@/components/useUnsavedWarning";
-import { OrganizationService, OrganizationType } from "@/gen/denpafest/admin/v1/organization_pb";
-import { organizationTypeLabels } from "@/organization/labels";
+import {
+  OrganizationService,
+  type OrganizationType,
+} from "@/gen/denpafest/admin/v1/organization_pb";
+import { organizationTypeLabels, organizationTypes } from "@/organization/labels";
 
 export const Route = createFileRoute("/$year/organizations/new")({ component: NewOrganization });
-
-const types = [
-  OrganizationType.COMMERCIAL,
-  OrganizationType.NON_COMMERCIAL,
-  OrganizationType.NO_BOOTH,
-];
 
 function NewOrganization() {
   // 押し直しても同じ団体が2つできないように、IDは画面を開いたときに決める。
@@ -47,6 +44,8 @@ function NewOrganization() {
       await navigate({
         to: "/$year/organizations/$id",
         params: (prev) => ({ ...prev, id }),
+        search: { registered: true },
+        replace: true,
         ignoreBlocker: true,
       });
     },
@@ -84,7 +83,7 @@ function NewOrganization() {
               value={type ?? null}
               onValueChange={(value) => setType(value as OrganizationType)}
             >
-              {types.map((value) => (
+              {organizationTypes.map((value) => (
                 <Field key={value} orientation="horizontal">
                   <RadioGroupItem id={`type-${value}`} value={value} />
                   <FieldLabel htmlFor={`type-${value}`} className="font-normal">

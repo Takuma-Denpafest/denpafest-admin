@@ -8,12 +8,9 @@ export const organizationTypeLabels: Record<OrganizationType, string> = {
   [OrganizationType.NO_BOOTH]: "出展なし",
 };
 
-const dateTime = new Intl.DateTimeFormat("ja-JP", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "Asia/Tokyo",
-});
-
-export function formatDateTime(date: Date) {
-  return dateTime.format(date);
-}
+/** 団体に選べる種類。実行委員会は年度と一緒に作るので、選べない */
+export const organizationTypes = [
+  OrganizationType.COMMERCIAL,
+  OrganizationType.NON_COMMERCIAL,
+  OrganizationType.NO_BOOTH,
+];

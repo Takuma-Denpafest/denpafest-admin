@@ -1,8 +1,14 @@
-use std::path::Path;
+use std::net::{IpAddr, SocketAddr};
 
 use anyhow::Context;
-use axum::{Router, routing::get};
-use http::{Request, StatusCode};
+use axum::{
+    Router,
+    extract::{ConnectInfo, Request},
+    middleware::{Next, from_fn_with_state},
+    response::Response,
+    routing::get,
+};
+use http::StatusCode;
 use toasty::Db;
 use tower_http::{
     request_id::{MakeRequestUuid, PropagateRequestIdLayer, RequestId, SetRequestIdLayer},
@@ -10,27 +16,39 @@ use tower_http::{
     trace::TraceLayer,
 };
 
-use crate::{config::Config, rpc};
+use crate::{access::Access, config::Config, rpc};
+
+/// 接続元のアドレス。ログインの失敗を数えるのに使う。
+#[derive(Debug, Clone, Copy)]
+pub struct ClientIp(pub IpAddr);
 
 pub async fn serve(config: &Config, db: Db) -> anyhow::Result<()> {
+    let app = app(db, config)?;
     let listener = tokio::net::TcpListener::bind(config.listen_addr)
         .await
         .with_context(|| format!("failed to listen on {}", config.listen_addr))?;
     tracing::info!("listening on http://{}", config.listen_addr);
-    axum::serve(listener, app(db, config.static_dir.as_deref()))
-        .with_graceful_shutdown(shutdown())
-        .await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown())
+    .await?;
     Ok(())
 }
 
 /// APIは `/api` の下、それ以外は画面を配信する。
-pub fn app(db: Db, static_dir: Option<&Path>) -> Router {
+pub fn app(db: Db, config: &Config) -> anyhow::Result<Router> {
+    let access = Access::new(db)?;
     let mut app = Router::new()
         // プロセスが動いているかだけを返す。DBの状態は StatusService で見る。
         .route("/healthz", get(async || StatusCode::OK))
-        .nest_service("/api", rpc::router(db).into_axum_service());
+        .nest_service(
+            "/api",
+            rpc::router(&access, &config.secret_key).into_axum_service(),
+        );
 
-    if let Some(dir) = static_dir {
+    if let Some(dir) = &config.static_dir {
         // 画面のURLを直接開いたときも index.html を返す。
         app = app
             .nest_service("/assets", ServeDir::new(dir.join("assets")))
@@ -38,18 +56,38 @@ pub fn app(db: Db, static_dir: Option<&Path>) -> Router {
     }
 
     // 問い合わせ番号（x-request-id）を全リクエストに付け、ログと応答の両方に出す。
-    app.layer(PropagateRequestIdLayer::x_request_id())
-        .layer(
-            TraceLayer::new_for_http().make_span_with(|req: &Request<_>| {
-                let id = req
-                    .extensions()
-                    .get::<RequestId>()
-                    .and_then(|id| id.header_value().to_str().ok())
-                    .unwrap_or_default();
-                tracing::info_span!("request", id, method = %req.method(), path = req.uri().path())
-            }),
-        )
-        .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
+    Ok(app
+        .layer(from_fn_with_state(config.trust_forwarded_for, client_ip))
+        .layer(PropagateRequestIdLayer::x_request_id())
+        .layer(TraceLayer::new_for_http().make_span_with(|req: &Request| {
+            let id = req
+                .extensions()
+                .get::<RequestId>()
+                .and_then(|id| id.header_value().to_str().ok())
+                .unwrap_or_default();
+            tracing::info_span!("request", id, method = %req.method(), path = req.uri().path())
+        }))
+        .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid)))
+}
+
+async fn client_ip(
+    axum::extract::State(trust_forwarded_for): axum::extract::State<bool>,
+    mut req: Request,
+    next: Next,
+) -> Response {
+    // 左側は利用者が自由に書けるので、直前のプロキシが足した右端だけを使う。
+    let forwarded = trust_forwarded_for
+        .then(|| req.headers().get_all("x-forwarded-for").iter().next_back())
+        .flatten()
+        .and_then(|value| value.to_str().ok()?.rsplit(',').next()?.trim().parse().ok());
+    let peer = req
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|info| info.0.ip());
+    if let Some(ip) = forwarded.or(peer) {
+        req.extensions_mut().insert(ClientIp(ip));
+    }
+    next.run(req).await
 }
 
 /// Ctrl+C か、Kubernetesが送るSIGTERMを待つ。

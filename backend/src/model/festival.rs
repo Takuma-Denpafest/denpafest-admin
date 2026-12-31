@@ -1,4 +1,4 @@
-use toasty::stmt::Uuid;
+use uuid::Uuid;
 
 /// 年度ごとの電波祭。すべてのデータはどれか1つの年度に属する。
 #[derive(Debug, toasty::Model)]

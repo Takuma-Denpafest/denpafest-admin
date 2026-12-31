@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+// エラーの理由。画面はこの値ごとに文章を用意する。
+enum ErrorReason {
+  ERROR_REASON_UNSPECIFIED = 0;
+  // パスワードが違う
+  ERROR_REASON_INVALID_PASSWORD = 1;
+  // ログインしていないか、ログインの期限が切れた
+  ERROR_REASON_NOT_LOGGED_IN = 2;
+  // ログインの失敗が続いたため、しばらく試せない
+  ERROR_REASON_TOO_MANY_LOGIN_ATTEMPTS = 3;
+  // この操作をする権限がない
+  ERROR_REASON_PERMISSION_DENIED = 4;
+  // 確定した年度のデータは変えられない
+  ERROR_REASON_FESTIVAL_LOCKED = 5;
+  // 対象のデータがない
+  ERROR_REASON_NOT_FOUND = 6;
+  // 必須の項目が空
+  ERROR_REASON_REQUIRED = 7;
+  // 文字数が多すぎる
+  ERROR_REASON_TOO_LONG = 8;
+  // 値の形式や選択肢が正しくない
+  ERROR_REASON_INVALID_VALUE = 9;
+  // 同じ値のデータがすでにある
+  ERROR_REASON_ALREADY_EXISTS = 10;
+}
+
+// ConnectのエラーのdetailsにAPIが必ず1つ入れる。
+message ErrorInfo {
+  ErrorReason reason = 1;
+  // 入力の誤りのとき、該当する項目の名前
+  string field = 2;
+  // 待てば試せるとき、待つ秒数
+  uint32 retry_after_seconds = 3;
+}

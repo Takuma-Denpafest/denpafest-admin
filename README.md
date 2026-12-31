@@ -9,6 +9,7 @@
 ```sh
 mise trust
 mise install
+mise run db:seed  # 初回だけ。実行委員のパスワードを表示する
 mise run dev
 ```
 
@@ -20,6 +21,7 @@ mise run dev
 | --- | --- |
 | `mise run dev` | 開発用DB、サーバー、画面をまとめて起動 |
 | `mise run gen` | protoからTypeScriptのコードを生成（Rustはビルド時に自動で生成） |
+| `mise run db:seed` | 開発用の年度を作り、実行委員のパスワードを表示 |
 | `mise run db:generate` | モデルの変更からマイグレーションを作成 |
 | `mise run db:migrate` | マイグレーションを適用（サーバーの起動時にも適用される） |
 | `mise run check` | 整形、静的検査、テスト。CIと同じ |
@@ -41,6 +43,17 @@ deploy/     コンテナと開発用DB
 | 環境変数 | 内容 |
 | --- | --- |
 | `DATABASE_URL` | PostgreSQLの接続先。必須 |
+| `SECRET_KEY` | パスワードを守る鍵。必須。`openssl rand -base64 32` で作る。変えると、発行済みのパスワードがすべて使えなくなる |
 | `LISTEN_ADDR` | 待ち受けるアドレス。既定は `127.0.0.1:8080`。`mise run dev` とコンテナでは `0.0.0.0:8080` |
 | `STATIC_DIR` | ビルドした画面の場所。指定するとサーバーが画面も配信する |
+| `TRUST_FORWARDED_FOR` | `true` にすると、接続元を `X-Forwarded-For` から読む。必ずリバースプロキシを通る場合だけ使う |
 | `RUST_LOG` | ログの細かさ。既定は `info` |
+
+## 年度と実行委員
+
+最初の年度と実行委員会だけは、コマンドで作る。表示されたパスワードでログインし、次の年度と団体は画面から作る。
+
+```sh
+denpafest-admin create-festival --year 2027 --edition 30 --name 第30回電波祭
+denpafest-admin admin-password  # 実行委員のパスワードをもう一度表示する
+```

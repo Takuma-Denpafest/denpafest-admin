@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/options.proto";
+
+// 年度ごとの電波祭
+//
+// どの年度を操作するかは、すべてのRPCで `festival-year` ヘッダーに開催年を入れて指定する。
+// 省くと公開中の年度、なければ最も新しい年度になる。
+service FestivalService {
+  // 年度を準備中として作る。実行委員会とそのパスワードは新しい年度でもそのまま使える。
+  // 同じIDで送り直しても1つしか作らない。
+  rpc CreateFestival(CreateFestivalRequest) returns (CreateFestivalResponse) {
+    option (access).action = "createFestival";
+  }
+}
+
+enum FestivalStatus {
+  FESTIVAL_STATUS_UNSPECIFIED = 0;
+  // 準備中。編集できるが公開されない
+  FESTIVAL_STATUS_PREPARING = 1;
+  // 公開中
+  FESTIVAL_STATUS_PUBLISHED = 2;
+  // 確定済み。だれも編集できない
+  FESTIVAL_STATUS_CLOSED = 3;
+}
+
+message Festival {
+  // 開催年
+  int32 year = 1;
+  // 第何回か
+  int32 edition = 2;
+  string name = 3;
+  FestivalStatus status = 4;
+}
+
+message CreateFestivalRequest {
+  // 画面側で作るUUID
+  string id = 1;
+  int32 year = 2;
+  int32 edition = 3;
+  string name = 4;
+}
+
+message CreateFestivalResponse {
+  Festival festival = 1;
+}

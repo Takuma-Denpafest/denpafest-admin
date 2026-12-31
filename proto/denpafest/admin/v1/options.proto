@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "google/protobuf/descriptor.proto";
+
+// RPCを呼べる条件。すべてのRPCに書く。書き忘れるとサーバーが起動しない。
+message Access {
+  oneof rule {
+    // ログインしていなくても呼べる
+    bool public = 1;
+    // Cedarのアクション名（backend/policy/schema.cedarschema）
+    string action = 2;
+  }
+}
+
+extend google.protobuf.MethodOptions {
+  Access access = 50001;
+}

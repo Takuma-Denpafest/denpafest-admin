@@ -1,9 +1,14 @@
+mod access;
 pub mod config;
+pub mod credential;
 pub mod db;
 pub mod error;
+pub mod festival;
 pub mod http;
+mod login_limiter;
 pub mod model;
 mod rpc;
+pub mod secret;
 
 /// protoから生成したコード
 #[expect(

@@ -1,0 +1,12 @@
+//! 本物のPostgreSQLを使い、HTTPの入口からDBまで通す。
+
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "テストの準備の失敗は、その場で止めてよい"
+)]
+
+mod festival;
+mod login;
+mod status;
+mod support;

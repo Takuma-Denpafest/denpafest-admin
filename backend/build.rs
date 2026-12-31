@@ -11,6 +11,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .use_buf()
         .files(&files)
         .include_file("_connectrpc.rs")
+        // 各RPCに書いた権限（options.proto）を、起動時に読む。
+        .emit_descriptor_set("descriptor.bin")
         .emit_rerun_directives(false)
         .compile()?;
     Ok(())

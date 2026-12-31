@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
 
 export function PageTitle({ children }: { children: ReactNode }) {
-  return <h1 className="font-serif text-3xl font-medium wrap-anywhere">{children}</h1>;
+  return <h1 className="text-2xl font-semibold wrap-anywhere">{children}</h1>;
 }

@@ -208,10 +208,8 @@ async fn members_edit_only_their_own_booths() {
     let id = Uuid::new_v4().to_string();
     let reply = create(&stranger, &id, &s.organization, "なりすまし").await;
     assert_eq!(reply.code(), "permission_denied");
-    let list = |body: Value| stranger.call("BoothService/ListBooths", body);
-    assert_eq!(list(json!({})).await.code(), "permission_denied");
-    let own = list(json!({ "organizationId": other })).await.ok();
-    assert_eq!(own, json!({ "canCreate": true }));
+    let list = stranger.call("BoothService/ListBooths", json!({})).await;
+    assert_eq!(list.code(), "permission_denied");
 
     // 場所と持ち主は変えられない。
     for changes in [
@@ -392,9 +390,8 @@ async fn members_rename_themselves_but_keep_their_type() {
 async fn reordering_does_not_disturb_editors() {
     let s = setup().await;
     let second = Uuid::new_v4().to_string();
-    create(&s.member, &second, &s.organization, "焼きそば")
-        .await
-        .ok();
+    let (other, _) = register(&s.admin, "模擬店B").await;
+    create(&s.admin, &second, &other, "焼きそば").await.ok();
     let opened = get(&s.admin, &s.booth).await.ok();
     let reorder = |ids: Value| {
         s.admin
@@ -422,5 +419,86 @@ async fn reordering_does_not_disturb_editors() {
         .collect();
     assert_eq!(names, ["焼きそば", "たこ焼き"]);
     assert_eq!(get(&s.admin, &s.booth).await.ok(), opened);
+    s.test_db.drop().await;
+}
+
+#[tokio::test]
+async fn an_organization_has_only_one_booth() {
+    let s = setup().await;
+    let body = organization(&s.member, &s.organization).await;
+    assert_eq!(
+        body["booth"],
+        json!({ "id": s.booth, "name": "たこ焼き", "status": "PUBLISH_STATUS_DRAFT" })
+    );
+    assert!(body.get("canCreateBooth").is_none());
+
+    let second = Uuid::new_v4().to_string();
+    for client in [&s.member, &s.admin] {
+        let reply = create(client, &second, &s.organization, "焼きそば").await;
+        assert_eq!(reply.code(), "failed_precondition");
+        assert_eq!(info(&reply).reason, ErrorReason::BoothExists);
+        assert_eq!(info(&reply).related, ["たこ焼き"]);
+    }
+    // 応答が届かずに送り直した場合は、2つ目として扱わない。
+    create(&s.member, &s.booth, &s.organization, "たこ焼き")
+        .await
+        .ok();
+
+    // 同時に追加しても、1つしかできない。
+    let (other, _) = register(&s.admin, "模擬店B").await;
+    let creates = (0..5).map(|i| {
+        let (client, other) = (s.admin.clone(), other.clone());
+        let id = Uuid::new_v4().to_string();
+        async move { create(&client, &id, &other, &format!("案{i}")).await }
+    });
+    let replies = creates
+        .collect::<tokio::task::JoinSet<_>>()
+        .join_all()
+        .await;
+    let created = replies.iter().filter(|reply| reply.code() == "ok").count();
+    assert_eq!(created, 1);
+
+    // 消すと、新しく追加できる。その間は、前の出展には戻せない。
+    let delete = async |id: &str| {
+        let version = get(&s.member, id).await.ok()["version"].clone();
+        let body = json!({ "id": id, "version": version });
+        s.member.call("BoothService/DeleteBooth", body).await.ok();
+    };
+    delete(&s.booth).await;
+    let body = organization(&s.member, &s.organization).await;
+    assert_eq!(body["canCreateBooth"], true);
+    assert!(body.get("booth").is_none());
+    create(&s.member, &second, &s.organization, "焼きそば")
+        .await
+        .ok();
+    let logs = s
+        .admin
+        .call("AuditService/ListAuditLogs", json!({ "entityId": s.booth }))
+        .await
+        .ok();
+    let restore = json!({ "auditLogId": logs["items"][0]["id"] });
+    let reply = s.admin.call("AuditService/Restore", restore.clone()).await;
+    assert_eq!(info(&reply).reason, ErrorReason::BoothExists);
+    assert_eq!(info(&reply).related, ["焼きそば"]);
+    delete(&second).await;
+    s.admin.call("AuditService/Restore", restore).await.ok();
+    let body = organization(&s.member, &s.organization).await;
+    assert_eq!(body["booth"]["name"], "たこ焼き");
+
+    // 団体の一覧で、出展がまだない団体が分かる。
+    register(&s.admin, "模擬店C").await;
+    let list = s
+        .admin
+        .call("OrganizationService/ListOrganizations", json!({}))
+        .await
+        .ok();
+    let without: Vec<_> = list["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item.get("booth").is_none())
+        .map(|item| &item["organization"]["name"])
+        .collect();
+    assert_eq!(without, ["実行委員会", "模擬店C"]);
     s.test_db.drop().await;
 }

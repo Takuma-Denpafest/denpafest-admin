@@ -6,6 +6,7 @@ import { cn } from "cn";
 import { type SubmitEvent, useRef, useState } from "react";
 import { describeError } from "@/api/errors";
 import { useSession } from "@/auth/session";
+import { NewBooth } from "@/booth/NewBooth";
 import { BackLink } from "@/components/BackLink";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { ErrorAlert } from "@/components/ErrorAlert";
@@ -14,12 +15,14 @@ import { PageHeader } from "@/components/PageHeader";
 import { QueryStatus } from "@/components/QueryStatus";
 import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useUnsavedWarning } from "@/components/useUnsavedWarning";
 import { ConflictDialog } from "@/content/ConflictDialog";
 import { ContentView, organizationFields } from "@/content/fields";
 import { changedFields } from "@/content/merge";
 import { useSave, type Versioned } from "@/content/useSave";
+import { PublishStatus } from "@/gen/denpafest/admin/v1/booth_pb";
 import { CredentialService } from "@/gen/denpafest/admin/v1/credential_pb";
 import {
   type GetOrganizationResponse,
@@ -83,6 +86,7 @@ function OrganizationPage({ organization }: { organization: GetOrganizationRespo
       {session?.canManageOrganizations && (
         <Password id={id} name={content.name} initiallyShown={registered === true} />
       )}
+      {session?.canManageOrganizations && <Booth id={id} organization={organization} />}
       {organization.canEdit ? (
         <Editor organization={organization} />
       ) : (
@@ -210,6 +214,34 @@ function DeleteOrganization(props: { id: string; name: string; version: bigint }
     >
       削除
     </ConfirmButton>
+  );
+}
+
+/** 団体の人は、メニューから自分の出展を直接開く。 */
+function Booth({ id, organization }: { id: string; organization: GetOrganizationResponse }) {
+  const { booth, canCreateBooth } = organization;
+  if (!booth && !canCreateBooth) return null;
+  return (
+    <FormSection title="出展">
+      {booth ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            from={Route.fullPath}
+            to="/$year/booths/$id"
+            params={(prev) => ({ ...prev, id: booth.id })}
+            className="font-medium wrap-anywhere underline underline-offset-4"
+          >
+            {booth.name}
+          </Link>
+          {booth.status === PublishStatus.DRAFT && <Badge variant="outline">下書き</Badge>}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-muted-foreground">まだありません。</span>
+          <NewBooth organizationId={id} />
+        </div>
+      )}
+    </FormSection>
   );
 }
 

@@ -6,16 +6,26 @@ use crate::{
     credential,
     entity::OrganizationContent,
     error::AppError,
-    model::{Organization, OrganizationType},
+    model::{Booth, Organization, OrganizationType},
     proto::denpafest::admin::v1::{
         CreateOrganizationRequest, CreateOrganizationResponse, DeleteOrganizationRequest,
         DeleteOrganizationResponse, GetOrganizationRequest, GetOrganizationResponse,
-        ListOrganizationsRequest, ListOrganizationsResponse, OrganizationService,
-        UpdateOrganizationRequest, UpdateOrganizationResponse, list_organizations_response::Item,
+        ListOrganizationsRequest, ListOrganizationsResponse, OrganizationBooth,
+        OrganizationService, PublishStatus, UpdateOrganizationRequest, UpdateOrganizationResponse,
+        list_organizations_response::Item,
     },
 };
 
 pub struct Organizations(pub Access);
+
+fn summary(booth: &Booth) -> OrganizationBooth {
+    OrganizationBooth {
+        id: booth.id.to_string(),
+        name: booth.name.clone(),
+        status: PublishStatus::from(booth.status).into(),
+        ..Default::default()
+    }
+}
 
 #[expect(
     refining_impl_trait,
@@ -30,6 +40,7 @@ impl OrganizationService for Organizations {
         let mut auth = self.0.festival(&ctx).await?;
         let mut organizations = Organization::filter_by_festival_id(auth.resource)
             .include(Organization::fields().credential())
+            .include(Organization::fields().booth())
             .exec(&mut auth.db)
             .await
             .map_err(AppError::from)?;
@@ -41,6 +52,7 @@ impl OrganizationService for Organizations {
                     organization: Some(organization.into()).into(),
                     password_issued_at: Some(timestamp(organization.credential.get().issued_at))
                         .into(),
+                    booth: organization.booth.get().as_ref().map(summary).into(),
                     ..Default::default()
                 })
                 .collect(),
@@ -53,7 +65,12 @@ impl OrganizationService for Organizations {
         ctx: RequestContext,
         req: ServiceRequest<'_, GetOrganizationRequest>,
     ) -> ServiceResult<GetOrganizationResponse> {
-        let auth = self.0.organization(&ctx, parse_id("id", req.id)?).await?;
+        let mut auth = self.0.organization(&ctx, parse_id("id", req.id)?).await?;
+        let booth = Booth::filter_by_organization_id(auth.resource.id)
+            .first()
+            .exec(&mut auth.db)
+            .await
+            .map_err(AppError::from)?;
         let organization = &auth.resource;
         // 実行委員会は年度と一緒に作るもので、種類の変更も削除もできない。
         let fixed = organization.org_type == OrganizationType::Admin;
@@ -67,6 +84,10 @@ impl OrganizationService for Organizations {
             can_edit: can("editOrganization")?,
             can_change_type: !fixed && can("changeOrganizationType")?,
             can_delete: !fixed && can("deleteOrganization")?,
+            can_create_booth: booth.is_none()
+                && organization.org_type != OrganizationType::NoBooth
+                && can("createBooth")?,
+            booth: booth.as_ref().map(summary).into(),
             ..Default::default()
         })
     }

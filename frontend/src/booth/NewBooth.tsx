@@ -13,17 +13,26 @@ import { OrganizationService, OrganizationType } from "@/gen/denpafest/admin/v1/
 
 const route = getRouteApi("/$year");
 
+type Props = {
+  /** 出展を持つ団体。決まっていなければ、出展がまだない団体から選ぶ。 */
+  organizationId?: string;
+};
+
 /** 名前だけの下書きを作り、続きを入力する画面へ移る。 */
-export function NewBooth() {
-  const session = useSession().data;
-  const isAdmin = session?.canManageOrganizations;
+export function NewBooth({ organizationId }: Props) {
+  const isAdmin = useSession().data?.canManageOrganizations;
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   const [selected, setSelected] = useState("");
   const organizations = useQuery(
     OrganizationService.method.listOrganizations,
     {},
-    { enabled: isAdmin },
+    { enabled: !organizationId },
+  );
+  const candidates = (organizations.data?.items ?? []).flatMap(({ organization, booth }) =>
+    organization && !booth && organization.type !== OrganizationType.NO_BOOTH
+      ? [{ value: organization.id, label: organization.name }]
+      : [],
   );
   const navigate = route.useNavigate();
   const client = useQueryClient();
@@ -36,17 +45,18 @@ export function NewBooth() {
       pending={create.isPending}
       error={create.error}
       onOpen={() => {
-        // 押し直しても2つできないように、IDは開いたときに決める。
+        // 押し直しても失敗しないように、IDは開いたときに決める。
         setId(uuidv7());
         setName("");
         setSelected("");
         create.reset();
       }}
       onSubmit={async () => {
-        const organizationId = isAdmin ? selected : session?.organization?.id;
-        await create.mutateAsync({ id, organizationId, name });
+        await create.mutateAsync({ id, organizationId: organizationId ?? selected, name });
         await client.invalidateQueries();
-        await navigate({ to: "/$year/booths/$id", params: (prev) => ({ ...prev, id }) });
+        if (isAdmin) {
+          await navigate({ to: "/$year/booths/$id", params: (prev) => ({ ...prev, id }) });
+        }
       }}
     >
       {(errorOf) => (
@@ -54,22 +64,19 @@ export function NewBooth() {
           {organizations.isError && (
             <ErrorAlert error={organizations.error} onRetry={() => organizations.refetch()} />
           )}
-          {isAdmin && (
+          {!organizationId && (
             <SelectField
               id="organization"
               label="団体"
               required
               value={selected}
               onChange={setSelected}
-              error={errorOf("organization_id")}
-              options={[
-                { value: "", label: "選んでください" },
-                ...(organizations.data?.items ?? []).flatMap(({ organization }) =>
-                  organization && organization.type !== OrganizationType.NO_BOOTH
-                    ? [{ value: organization.id, label: organization.name }]
-                    : [],
-                ),
-              ]}
+              error={
+                organizations.data && candidates.length === 0
+                  ? "出展がまだない団体はありません。先に団体を登録してください。"
+                  : errorOf("organization_id")
+              }
+              options={[{ value: "", label: "選んでください" }, ...candidates]}
             />
           )}
           <TextField

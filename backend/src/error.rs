@@ -33,6 +33,9 @@ pub enum AppError {
     /// 参照先がない。`name` は最後に使われていた名前
     #[error("missing reference: {field}")]
     MissingReference { field: String, name: Option<String> },
+    /// 団体にはすでに出展がある
+    #[error("the organization already has a booth")]
+    BoothExists { name: String },
     /// 先に設定や準備が要る
     #[error("not ready: {0:?}")]
     NotReady(ErrorReason),
@@ -104,6 +107,13 @@ impl From<AppError> for ConnectError {
                     related: name.into_iter().collect(),
                     ..Default::default()
                 })),
+            AppError::BoothExists { name } => {
+                Self::failed_precondition(message).with_detail(detail(&ErrorInfo {
+                    reason: ErrorReason::BoothExists.into(),
+                    related: vec![name],
+                    ..Default::default()
+                }))
+            }
             AppError::NotReady(reason) => {
                 Self::failed_precondition(message).with_detail(info(reason))
             }

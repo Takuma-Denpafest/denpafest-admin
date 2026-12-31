@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package denpafest.admin.v1;
 
+import "denpafest/admin/v1/booth.proto";
 import "denpafest/admin/v1/options.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -47,6 +48,13 @@ message Organization {
   OrganizationType type = 3;
 }
 
+// 団体の出展。中身は BoothService で扱う
+message OrganizationBooth {
+  string id = 1;
+  string name = 2;
+  PublishStatus status = 3;
+}
+
 message OrganizationContent {
   string name = 1;
   OrganizationType type = 2;
@@ -59,6 +67,8 @@ message ListOrganizationsResponse {
     Organization organization = 1;
     // 今のパスワードを発行した日時
     google.protobuf.Timestamp password_issued_at = 2;
+    // 出展がなければ入らない
+    OrganizationBooth booth = 3;
   }
   repeated Item items = 1;
 }
@@ -73,6 +83,10 @@ message GetOrganizationResponse {
   bool can_edit = 3;
   bool can_change_type = 4;
   bool can_delete = 5;
+  // 出展がなければ入らない
+  OrganizationBooth booth = 6;
+  // 出展がまだなく、追加できるか
+  bool can_create_booth = 7;
 }
 
 message CreateOrganizationRequest {

@@ -51,7 +51,7 @@ function memberPages({ id, type }: Organization) {
   return [
     ...(type === OrganizationType.NO_BOOTH
       ? []
-      : [{ to: "/$year/booths", label: "出展", icon: StoreIcon } as const]),
+      : [{ to: "/$year/booth", label: "出展", icon: StoreIcon } as const]),
     { to: "/$year/organizations/$id", id, label: "団体の情報", icon: UsersIcon } as const,
   ];
 }

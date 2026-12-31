@@ -84,7 +84,6 @@ async fn main() -> anyhow::Result<()> {
 }
 
 struct Booth {
-    organization: usize,
     name: &'static str,
     description: &'static str,
     location: Option<usize>,
@@ -111,20 +110,24 @@ const LOCATIONS: [&str; 6] = [
     "図書館前",
 ];
 
-const ORGANIZATIONS: [(&str, &str); 7] = [
+/// 初めの8件が、[`BOOTHS`] の出展を1つずつ持つ。
+const ORGANIZATIONS: [(&str, &str); 10] = [
     ("2年3組", "COMMERCIAL"),
     ("3年1組", "COMMERCIAL"),
     ("テニス部", "COMMERCIAL"),
     ("科学部", "NON_COMMERCIAL"),
     ("美術部", "NON_COMMERCIAL"),
     ("地域の歴史と文化を調べて記録する研究会", "NON_COMMERCIAL"),
+    ("1年2組", "COMMERCIAL"),
+    ("野球部", "NON_COMMERCIAL"),
+    // 出展がまだない
+    ("1年1組", "COMMERCIAL"),
     ("軽音楽部", "NO_BOOTH"),
 ];
 
 /// 公開、下書き、場所や営業時間の未定、長い名前など、画面の見え方が変わるものをそろえる。
 const BOOTHS: [Booth; 8] = [
     Booth {
-        organization: 0,
         name: "たこ焼き",
         description: "外はカリッと、中はとろっと。\n注文を受けてから焼きます。",
         location: Some(0),
@@ -138,7 +141,6 @@ const BOOTHS: [Booth; 8] = [
         images: &[(1600, 1200), (900, 1200), (1600, 900)],
     },
     Booth {
-        organization: 1,
         name: "クレープ",
         description: "手作りの生地で包みます。",
         location: Some(1),
@@ -149,7 +151,6 @@ const BOOTHS: [Booth; 8] = [
         images: &[(1200, 1200)],
     },
     Booth {
-        organization: 2,
         name: "フランクフルト",
         description: "",
         location: Some(0),
@@ -159,7 +160,6 @@ const BOOTHS: [Booth; 8] = [
         images: &[],
     },
     Booth {
-        organization: 3,
         name: "科学実験ショー",
         description: "液体窒素を使った実験を見せます。",
         location: Some(3),
@@ -173,7 +173,6 @@ const BOOTHS: [Booth; 8] = [
         images: &[(1600, 900)],
     },
     Booth {
-        organization: 4,
         name: "作品展示",
         description: "1年間の作品を並べます。",
         // 場所が未定のまま公開
@@ -184,7 +183,6 @@ const BOOTHS: [Booth; 8] = [
         images: &[(900, 1200), (1200, 900)],
     },
     Booth {
-        organization: 5,
         name: "写真と地図でたどる学校のまわりの百年とこれからの町並み",
         description: "",
         location: Some(4),
@@ -194,7 +192,6 @@ const BOOTHS: [Booth; 8] = [
         images: &[],
     },
     Booth {
-        organization: 0,
         name: "ラムネ",
         description: "",
         location: Some(5),
@@ -205,7 +202,6 @@ const BOOTHS: [Booth; 8] = [
         images: &[],
     },
     Booth {
-        organization: 2,
         name: "ストラックアウト",
         description: "",
         location: None,
@@ -245,8 +241,7 @@ async fn add_samples(admin: &Admin) -> anyhow::Result<()> {
     }
 
     let mut hue = 0;
-    for booth in &BOOTHS {
-        let organization = &organizations[booth.organization];
+    for (organization, booth) in organizations.iter().zip(&BOOTHS) {
         let mut upload = async |(width, height)| {
             hue += 1;
             admin

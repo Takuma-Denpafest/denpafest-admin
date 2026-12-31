@@ -46,12 +46,7 @@ in [change] appliesTo {
   resource: Festival,
 };
 
-// 出展の操作の対象は、その出展を持つ団体。年度を対象にすると、全団体の一覧になる。
-action listBooths in [useOwnData] appliesTo {
-  principal: Organization,
-  resource: [Organization, Festival],
-};
-
+// 出展の操作の対象は、その出展を持つ団体
 action viewBooth in [useOwnData] appliesTo {
   principal: Organization,
   resource: Organization,
@@ -79,7 +74,7 @@ action assignLocation in [change] appliesTo {
   resource: Organization,
 };
 
-action listOrganizations, viewPasswords, viewAuditLogs appliesTo {
+action listOrganizations, listBooths, viewPasswords, viewAuditLogs appliesTo {
   principal: Organization,
   resource: Festival,
 };

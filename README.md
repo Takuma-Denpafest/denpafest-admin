@@ -26,11 +26,6 @@ mise run dev
 | `mise run fmt` | コードを整形 |
 | `mise run build` | 本番用にビルド |
 
-## コミットとログ
-
-- コミットメッセージは [Conventional Commits](https://www.conventionalcommits.org/ja/v1.0.0/) に従い、説明は日本語で書く。例: `feat(backend): 団体の登録を追加`
-- ログに出すメッセージは英語で書く。
-
 ## 構成
 
 ```

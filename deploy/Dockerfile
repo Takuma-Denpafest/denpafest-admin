@@ -15,10 +15,17 @@ RUN buf generate && cd frontend && pnpm run build
 FROM rust:1.101.0-slim-trixie AS server
 WORKDIR /app
 COPY --from=bufbuild/buf:1.76.0 /usr/local/bin/buf /usr/local/bin/buf
+# 依存だけを先にビルドする。Cargo.toml と Cargo.lock が変わらなければ、この層を使い回せる。
 COPY Cargo.toml Cargo.lock ./
+COPY backend/Cargo.toml backend/
+RUN mkdir backend/src \
+    && echo 'fn main() {}' | tee backend/build.rs backend/src/main.rs > backend/src/lib.rs \
+    && cargo build --release --locked \
+    && rm -r backend/build.rs backend/src
 COPY proto proto
 COPY backend backend
-RUN cargo build --release --locked
+# Cargoは更新時刻で変更を見分ける。上の仮のファイルより新しくして、必ずビルドし直す。
+RUN find backend -name '*.rs' -exec touch {} + && cargo build --release --locked
 
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=server /app/target/release/denpafest-admin /usr/local/bin/denpafest-admin

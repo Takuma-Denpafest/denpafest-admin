@@ -6,6 +6,7 @@ import { type SubmitEvent, useState } from "react";
 import { describeError } from "@/api/errors";
 import { useSession } from "@/auth/session";
 import { type BoothForm, toContent, toForm } from "@/booth/form";
+import { liveStateLabels } from "@/booth/labels";
 import { MenuRows } from "@/booth/MenuRows";
 import { SessionRows } from "@/booth/SessionRows";
 import { BackLink } from "@/components/BackLink";
@@ -78,7 +79,12 @@ function BoothPage({ booth }: { booth: GetBoothResponse }) {
         )}
         {booth.canEdit && <DeleteBooth id={id} name={content.name} />}
       </PageHeader>
-      {isAdmin && <p className="-mt-4 text-muted-foreground">{booth.organizationName}</p>}
+      <div className="-mt-4 flex flex-wrap gap-x-6 text-muted-foreground empty:hidden">
+        {isAdmin && <span>{booth.organizationName}</span>}
+        {content.status === PublishStatus.PUBLISHED && (
+          <span>{liveStateLabels[booth.liveState]}</span>
+        )}
+      </div>
       {booth.canEdit ? (
         <Editor booth={booth} />
       ) : (

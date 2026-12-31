@@ -7,6 +7,7 @@ export const entityTypeLabels: Record<EntityType, string> = {
   [EntityType.LOCATION]: "場所",
   [EntityType.FESTIVAL_DAY]: "開催日",
   [EntityType.FESTIVAL]: "年度",
+  [EntityType.SYNC]: "同期の設定",
 };
 
 /** 「出展「たこ焼き」を変更」のように、何をしたかを1行で表す。 */
@@ -17,6 +18,7 @@ export function describeLog({ action, entityType, entityName }: AuditLog): strin
     case AuditAction.CREATE:
       return `${target}を追加`;
     case AuditAction.UPDATE:
+      if (entityType === EntityType.SYNC) return "同期の設定を変更";
       return `${target}を変更`;
     case AuditAction.DELETE:
       return `${target}を削除`;
@@ -32,6 +34,10 @@ export function describeLog({ action, entityType, entityName }: AuditLog): strin
         : `${target}のパスワードを表示`;
     case AuditAction.REISSUE_PASSWORD:
       return `${target}のパスワードを作り直し`;
+    case AuditAction.PUBLISH:
+      return entityType === EntityType.SYNC ? "今すぐ公開" : `${target}を公開`;
+    case AuditAction.CLOSE:
+      return `${target}を確定`;
     case AuditAction.UNSPECIFIED:
       return `${target}を操作`;
   }

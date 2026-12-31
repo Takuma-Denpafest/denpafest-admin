@@ -16,7 +16,7 @@ type Props = {
   trigger: ReactNode;
   /** `trigger` だけでは対象が分からないときの、読み上げ用の名前 */
   label?: string;
-  variant?: "default" | "ghost";
+  variant?: "default" | "outline" | "ghost";
   title: string;
   action: string;
   pending: boolean;

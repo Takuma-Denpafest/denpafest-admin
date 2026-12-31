@@ -4,7 +4,9 @@ import {
   CalendarDaysIcon,
   ChevronsUpDownIcon,
   HistoryIcon,
+  HouseIcon,
   MapPinIcon,
+  RefreshCwIcon,
   StoreIcon,
   UsersIcon,
 } from "lucide-react";
@@ -34,11 +36,13 @@ import { type Organization, OrganizationType } from "@/gen/denpafest/admin/v1/or
 const route = getRouteApi("/$year");
 
 const adminPages = [
+  { to: "/$year", label: "ホーム", icon: HouseIcon, exact: true },
   { to: "/$year/organizations", label: "団体", icon: UsersIcon },
   { to: "/$year/booths", label: "出展", icon: StoreIcon },
   { to: "/$year/locations", label: "場所", icon: MapPinIcon },
   { to: "/$year/days", label: "開催日", icon: CalendarDaysIcon },
   { to: "/$year/festivals", label: "年度", icon: ArchiveIcon },
+  { to: "/$year/sync", label: "同期", icon: RefreshCwIcon },
   { to: "/$year/audit", label: "監査ログ", icon: HistoryIcon },
 ] as const;
 
@@ -76,6 +80,7 @@ export function AppSidebar() {
                       <Link
                         to={link.to}
                         params={{ year, id: "id" in link ? link.id : "" }}
+                        activeOptions={{ exact: "exact" in link }}
                         onClick={() => setOpenMobile(false)}
                       />
                     }

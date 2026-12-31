@@ -32,6 +32,17 @@ const messages: Record<ErrorReason, (info: ErrorInfo) => string> = {
   [ErrorReason.ENDS_BEFORE_START]: () => "開始より後の時刻にしてください。",
   [ErrorReason.OUTSIDE_OPENING_HOURS]: () => "開場時間の中にしてください。",
   [ErrorReason.OUTSIDE_FESTIVAL_YEAR]: () => "この年度の日付にしてください。",
+  [ErrorReason.NO_FESTIVAL_DAYS]: () => "開催日がありません。先に開催日を追加してください。",
+  [ErrorReason.NO_PUBLISHED_FESTIVAL]: () => "公開中の年度がありません。",
+  [ErrorReason.DESTINATION_NOT_SET]: () => "同期先が設定されていません。",
+  [ErrorReason.DESTINATION_FAILED]: () =>
+    "同期先に書き込めません。エンドポイントとネットワークを確かめてください。",
+  [ErrorReason.DESTINATION_DENIED]: () =>
+    "同期先に拒否されました。鍵が正しいか、バケットに書き込む権限があるかを確かめてください。",
+  [ErrorReason.BUCKET_NOT_FOUND]: () => "同期先に、このバケットがありません。",
+  [ErrorReason.INVALID_DOCUMENT]: (info) =>
+    `公開するデータの形が正しくありません。開発者に伝えてください。（${info.related.join(", ")}）`,
+  [ErrorReason.INTERRUPTED]: () => "途中でサーバーが止まりました。次の同期で送り直します。",
 };
 
 const MAX_NAMES = 5;
@@ -42,12 +53,17 @@ function quote(names: string[]) {
   return shown.join("") + (names.length > MAX_NAMES ? `など${names.length}件` : "");
 }
 
+/** 履歴に残った失敗の理由 */
+export function describeInfo(info: ErrorInfo) {
+  return messages[info.reason](info);
+}
+
 export function describeError(error: unknown): ApiError {
   const connectError = ConnectError.from(error);
   const info = connectError.findDetails(ErrorInfoSchema)[0];
   if (info) {
     return {
-      message: messages[info.reason](info),
+      message: describeInfo(info),
       field: info.field || undefined,
       reason: info.reason,
       notLoggedIn: info.reason === ErrorReason.NOT_LOGGED_IN,

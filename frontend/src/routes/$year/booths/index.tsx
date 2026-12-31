@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useSession } from "@/auth/session";
+import { liveStateLabels } from "@/booth/labels";
 import { NewBooth } from "@/booth/NewBooth";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
@@ -184,7 +185,7 @@ function BoothList() {
                         )}
                       </div>
                     ) : (
-                      "公開"
+                      liveStateLabels[booth.liveState]
                     )}
                   </TableCell>
                 </TableRow>

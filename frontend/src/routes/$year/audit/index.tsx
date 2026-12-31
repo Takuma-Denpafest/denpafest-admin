@@ -26,6 +26,7 @@ const types = {
   location: EntityType.LOCATION,
   day: EntityType.FESTIVAL_DAY,
   festival: EntityType.FESTIVAL,
+  sync: EntityType.SYNC,
 };
 
 type Search = {

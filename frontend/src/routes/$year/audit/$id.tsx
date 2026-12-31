@@ -24,6 +24,7 @@ import {
   festivalDayFields,
   locationFields,
   organizationFields,
+  syncSettingsFields,
   useBoothFields,
 } from "@/content/fields";
 import { changedFields } from "@/content/merge";
@@ -38,6 +39,7 @@ import { BoothContentSchema } from "@/gen/denpafest/admin/v1/booth_pb";
 import { FestivalDayContentSchema } from "@/gen/denpafest/admin/v1/festival_day_pb";
 import { LocationContentSchema } from "@/gen/denpafest/admin/v1/location_pb";
 import { OrganizationContentSchema } from "@/gen/denpafest/admin/v1/organization_pb";
+import { SyncSettingsSchema } from "@/gen/denpafest/admin/v1/sync_pb";
 
 export const Route = createFileRoute("/$year/audit/$id")({ component: AuditLogDetail });
 
@@ -123,6 +125,8 @@ function Changes(props: ChangesProps) {
           {...pick("festivalDay")}
         />
       );
+    case "sync":
+      return <Diff schema={SyncSettingsSchema} fields={syncSettingsFields} {...pick("sync")} />;
     default:
       return null;
   }

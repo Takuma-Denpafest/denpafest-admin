@@ -1,0 +1,23 @@
+# Flux本体と、設定の取り込み元。deploy/bootstrap.sh が適用する。
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+spec:
+  distribution:
+    version: 2.10.x
+    registry: ghcr.io/fluxcd
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+  cluster:
+    size: small
+  sync:
+    kind: OCIRepository
+    url: oci://ghcr.io/takuma-denpafest/denpafest-admin-manifests
+    # リリースすると、このタグが新しい版に付け替わる（.github/workflows/release.yaml）。
+    ref: production
+    path: clusters/production
+    pullSecret: ghcr

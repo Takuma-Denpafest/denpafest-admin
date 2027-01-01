@@ -1,0 +1,28 @@
+# Gateway APIの型。k3sのように最初から入っているクラスタでは、kustomization.yaml から外す。
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: gateway-api
+  namespace: envoy-gateway-system
+spec:
+  interval: 24h
+  url: https://github.com/kubernetes-sigs/gateway-api
+  ref:
+    # Envoy Gatewayが対応する版に合わせる。
+    tag: v1.6.1
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gateway-api
+  namespace: envoy-gateway-system
+spec:
+  interval: 1h
+  retryInterval: 1m
+  sourceRef:
+    kind: GitRepository
+    name: gateway-api
+  path: config/crd
+  # 消すと、クラスタ中の入口の設定も消える。
+  prune: false
+  wait: true

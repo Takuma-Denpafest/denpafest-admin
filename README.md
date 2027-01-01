@@ -51,8 +51,12 @@ proto/      APIの定義（画面とサーバーで共有）
 schema/     公開JSONのJSON Schema
 backend/    サーバー（Rust、Axum、ConnectRPC、Toasty）
 frontend/   画面（React、Vite）
-deploy/     コンテナと、開発用のDBと写真の保存先
+deploy/     コンテナ、本番のKubernetesの設定、開発用のDBと写真の保存先
 ```
+
+## 本番
+
+Kubernetesで動かす。始め方、更新、復元の手順は [deploy/README.md](deploy/README.md) にある。
 
 ## 設定
 

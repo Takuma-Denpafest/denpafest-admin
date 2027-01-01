@@ -1,0 +1,46 @@
+# 使い捨てのクラスタに載せ、DBと写真を失った状態から復元できるかを確かめる。
+name: Kubernetes
+on:
+  pull_request:
+    paths: [deploy/**, .github/workflows/k8s.yaml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: k8s-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # 空きが少ないと、クラスタがPodを追い出す。使わないものを実行環境から消す。
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          tags: denpafest-admin
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: jdx/mise-action@v5
+        with:
+          install: false
+      - run: mise run k8s:e2e
+      - if: failure()
+        run: |
+          export KUBECONFIG=$(mktemp)
+          k3d() { mise exec k3d@5.9.0 -- k3d "$@"; }
+          k3d kubeconfig get e2e > "$KUBECONFIG"
+          kubectl get pods,pvc,svc,backups -A || true
+          kubectl get kustomizations,helmreleases,ocirepositories,clusters,gateways -A -o wide || true
+          kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp | tail -50
+          for app in app=denpafest-admin app=rustfs cnpg.io/cluster=db; do
+            kubectl -n denpafest-admin logs -l "$app" --all-containers --tail=60 --prefix || true
+          done

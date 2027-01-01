@@ -115,3 +115,18 @@ description = "画面の検査とテスト"
 depends = ["gen"]
 dir = "frontend"
 run = ["pnpm run lint", "pnpm run typecheck", "pnpm run test"]
+
+[tasks."k8s:secrets"]
+description = "本番の鍵やパスワードを作り、暗号化して置く（deploy/README.md）"
+tools = { sops = "3.13.3", age = "1.4.0" }
+run = "deploy/init-secrets.sh"
+
+[tasks."k8s:bootstrap"]
+description = "いまkubectlがつながっているクラスタに、Fluxを入れる（deploy/README.md）"
+tools = { sops = "3.13.3", age = "1.4.0", kubectl = "1.37.4" }
+run = "deploy/bootstrap.sh"
+
+[tasks."k8s:e2e"]
+description = "使い捨てのクラスタで、起動から復元まで確かめる（CI用。deploy/k8s を書き換える）"
+tools = { sops = "3.13.3", age = "1.4.0", kubectl = "1.37.4", k3d = "5.9.0", flux2 = "2.10.2", kustomize = "5.8.3", yq = "4" }
+run = "deploy/e2e/run.sh"

@@ -81,4 +81,6 @@ pub enum Command {
     },
     /// 実行委員のパスワードを表示する
     AdminPassword,
+    /// 写真の保存先にない写真を、同期先から戻す
+    RestoreImages,
 }

@@ -1,0 +1,9 @@
+# DBのバックアップの置き場所。公開用とは別の、非公開のR2のバケットにする。
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: db-backup
+spec:
+  configuration:
+    destinationPath: s3://denpafest-admin-backup
+    endpointURL: https://<アカウントID>.r2.cloudflarestorage.com

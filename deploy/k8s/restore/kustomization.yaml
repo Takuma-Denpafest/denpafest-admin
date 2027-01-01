@@ -1,0 +1,31 @@
+# DBをバックアップから作り直す。手順は deploy/README.md
+# 復元した後も外さない。次に復元するときは、from と to の数字を1つずつ増やす。
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: Cluster
+      name: db
+    patch: |
+      - op: add
+        path: /spec/externalClusters
+        value:
+          - name: backup
+            plugin:
+              name: barman-cloud.cloudnative-pg.io
+              parameters:
+                barmanObjectName: db-backup
+                serverName: db-1 # from: 戻したいバックアップ
+      - op: replace
+        path: /spec/plugins/0/parameters/serverName
+        value: db-2 # to: これからのバックアップ。まだ使っていない名前にする
+      - op: replace
+        path: /spec/bootstrap
+        value:
+          recovery:
+            source: backup
+            database: denpafest
+            owner: denpafest
+            # 途中の時刻に戻すときだけ書く。書かなければ、最後の状態に戻る。
+            # recoveryTarget:
+            #   targetTime: "2027-11-06T09:30:00+09:00"

@@ -1,0 +1,115 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: denpafest-admin
+spec:
+  # 定期の同期が中で動くので、いつも1つだけにする。更新の間だけ短く止まる。
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: denpafest-admin
+  template:
+    metadata:
+      labels:
+        app: denpafest-admin
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # すでにあれば何も変わらない。保存先を作り直したときも、起動し直すだけで使える。
+        - name: create-bucket
+          image: curlimages/curl:8.24.0
+          args:
+            - --fail-with-body
+            - --silent
+            - --show-error
+            - --retry=30
+            - --retry-delay=2
+            - --retry-all-errors
+            - --aws-sigv4=aws:amz:auto:s3
+            - --variable=%ID
+            - --variable=%SECRET
+            - --expand-user={{ID}}:{{SECRET}}
+            - --request=PUT
+            - http://rustfs:9000/images
+          env:
+            - name: ID
+              valueFrom:
+                secretKeyRef:
+                  name: denpafest-admin
+                  key: IMAGE_ACCESS_KEY_ID
+            - name: SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: denpafest-admin
+                  key: IMAGE_SECRET_ACCESS_KEY
+          resources:
+            limits:
+              memory: 64Mi
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+      containers:
+        - name: app
+          image: denpafest-admin
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  # CloudNativePGが作る。
+                  name: db-app
+                  key: uri
+            - name: IMAGE_ENDPOINT
+              value: http://rustfs:9000
+            - name: IMAGE_BUCKET
+              value: images
+            # 入口（Envoy Gateway）を必ず通る。
+            - name: TRUST_FORWARDED_FOR
+              value: "true"
+          envFrom:
+            # SECRET_KEY、IMAGE_ACCESS_KEY_ID、IMAGE_SECRET_ACCESS_KEY
+            - secretRef:
+                name: denpafest-admin
+          ports:
+            - containerPort: 8080
+          startupProbe:
+            httpGet: &health
+              path: /healthz
+              port: 8080
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: *health
+          livenessProbe:
+            httpGet: *health
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              # 大きな写真の変換に、1枚で最大320MiBほど使う。同時に2枚まで。
+              memory: 1Gi
+          securityContext: *restricted
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: denpafest-admin
+spec:
+  selector:
+    app: denpafest-admin
+  ports:
+    - port: 80
+      targetPort: 8080

@@ -16,6 +16,7 @@ mod image;
 mod karaoke;
 mod login;
 mod news;
+mod restore_images;
 mod sponsor;
 mod status;
 mod storage;

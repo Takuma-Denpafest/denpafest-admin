@@ -5,6 +5,8 @@ use denpafest_admin::{
     change::Actor,
     config::{Cli, Command},
     db, festival, http,
+    images::ImageStore,
+    restore_images,
 };
 use tracing_subscriber::EnvFilter;
 use uuid::Uuid;
@@ -57,6 +59,14 @@ async fn run(Cli { config, command }: Cli) -> anyhow::Result<()> {
             println!(
                 "{}",
                 festival::admin_password(&mut db, &config.secret_key).await?
+            );
+        }
+        Command::RestoreImages => {
+            let images = ImageStore::new((&config.images).into());
+            let result = restore_images::restore(&mut db, &config.secret_key, &images).await?;
+            println!(
+                "restored: {}, already there: {}, not found: {}",
+                result.restored, result.kept, result.missing
             );
         }
     }

@@ -13,6 +13,7 @@ mod login_limiter;
 pub mod model;
 mod opening_hours;
 pub mod publish;
+pub mod restore_images;
 mod rpc;
 pub mod secret;
 pub mod unused_images;

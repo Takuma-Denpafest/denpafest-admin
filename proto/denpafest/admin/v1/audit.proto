@@ -13,6 +13,7 @@ import "denpafest/admin/v1/news.proto";
 import "denpafest/admin/v1/options.proto";
 import "denpafest/admin/v1/organization.proto";
 import "denpafest/admin/v1/sponsor.proto";
+import "denpafest/admin/v1/storage.proto";
 import "denpafest/admin/v1/sync.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -62,6 +63,8 @@ enum EntityType {
   ENTITY_TYPE_SPONSOR = 9;
   ENTITY_TYPE_KARAOKE = 10;
   ENTITY_TYPE_BUS = 11;
+  // 使われていない写真
+  ENTITY_TYPE_IMAGE = 12;
 }
 
 message Content {
@@ -77,6 +80,8 @@ message Content {
     SponsorContent sponsor = 9;
     KaraokeContent karaoke = 10;
     BusContent bus = 11;
+    // 消した写真の枚数と大きさ
+    ImageTotal images = 12;
   }
 }
 
@@ -126,7 +131,7 @@ message GetAuditLogResponse {
   // 今の版番号。削除済みなら0
   uint64 current_version = 5;
   // この変更の前に戻した後の内容。戻せないなら空
-  // 変える権限のない項目は、今のままにしてある。
+  // 変える権限のない項目は、今のままにしてある。消えた写真は除いてある。
   Content restored = 6;
 }
 

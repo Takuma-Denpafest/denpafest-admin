@@ -10,7 +10,7 @@ use crate::{
     support::{Client, Reply},
 };
 
-async fn logs(client: &Client, filter: Value) -> Vec<Value> {
+pub async fn logs(client: &Client, filter: Value) -> Vec<Value> {
     let body = client.call("AuditService/ListAuditLogs", filter).await.ok();
     body["items"].as_array().cloned().unwrap_or_default()
 }

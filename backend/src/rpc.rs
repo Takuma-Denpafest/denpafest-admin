@@ -14,6 +14,7 @@ mod news;
 mod organization;
 mod sponsor;
 mod status;
+mod storage;
 mod sync;
 
 use std::{collections::HashSet, sync::Arc};
@@ -22,11 +23,12 @@ use connectrpc::Router;
 use uuid::Uuid;
 
 use crate::{
-    access::Access, error::AppError, model, proto::denpafest::admin::v1 as pb, publish::Publisher,
+    access::Access, error::AppError, images::ImageStore, model, proto::denpafest::admin::v1 as pb,
+    publish::Publisher,
 };
 
 /// すべてのRPCをまとめる。
-pub fn router(access: &Access, publisher: &Publisher) -> Router {
+pub fn router(access: &Access, images: &ImageStore, publisher: &Publisher) -> Router {
     Router::new()
         .add_service(Arc::new(status::Status(access.clone())))
         .add_service(Arc::new(auth::Auth::new(access.clone())))
@@ -45,6 +47,10 @@ pub fn router(access: &Access, publisher: &Publisher) -> Router {
         .add_service(Arc::new(sync::Sync {
             access: access.clone(),
             publisher: publisher.clone(),
+        }))
+        .add_service(Arc::new(storage::Storage {
+            access: access.clone(),
+            images: images.clone(),
         }))
 }
 

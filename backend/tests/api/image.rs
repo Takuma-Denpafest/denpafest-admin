@@ -19,7 +19,7 @@ use crate::{
 };
 
 /// 写真の保存先を使えるようにした [`Setup`]
-async fn with_storage() -> (Setup, Storage, ImageStore) {
+pub async fn with_storage() -> (Setup, Storage, ImageStore) {
     let mut s = setup().await;
     let storage = Storage::start().await;
     let images = images(&storage.endpoint);
@@ -49,7 +49,7 @@ pub async fn upload(client: &Client, organization: &str) -> String {
     body["id"].as_str().unwrap().to_owned()
 }
 
-async fn show(client: &Client, id: &str, year: i32) -> Response<Bytes> {
+pub async fn show(client: &Client, id: &str, year: i32) -> Response<Bytes> {
     let uri = format!("/api/images/{id}?year={year}");
     client.send(Request::get(uri), Vec::new()).await
 }

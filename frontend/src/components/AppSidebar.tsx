@@ -6,6 +6,7 @@ import {
   ChevronsUpDownIcon,
   FileTextIcon,
   HandshakeIcon,
+  HardDriveIcon,
   HistoryIcon,
   HouseIcon,
   MapPinIcon,
@@ -55,6 +56,7 @@ const adminPages = [
   { to: "/$year/days", label: "開催日", icon: CalendarDaysIcon },
   { to: "/$year/festivals", label: "年度", icon: ArchiveIcon },
   { to: "/$year/sync", label: "同期", icon: RefreshCwIcon },
+  { to: "/$year/storage", label: "ストレージ", icon: HardDriveIcon },
   { to: "/$year/audit", label: "監査ログ", icon: HistoryIcon },
 ] as const;
 

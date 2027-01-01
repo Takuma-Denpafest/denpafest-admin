@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -84,6 +86,14 @@ impl Entity for NewsContent {
 
     fn keep_restricted(&mut self, current: &Self) {
         self.important = current.important;
+    }
+
+    fn images(&self) -> Vec<Uuid> {
+        self.images.clone()
+    }
+
+    fn drop_missing_images(&mut self, existing: &HashSet<Uuid>) {
+        self.images.retain(|id| existing.contains(id));
     }
 
     async fn check(&self, change: &mut Change<'_>, _: Uuid) -> Result<(), AppError> {

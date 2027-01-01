@@ -26,7 +26,7 @@ struct Contents {
     /// バケット名から始まるパスごとの中身
     files: BTreeMap<String, Bytes>,
     writes: usize,
-    /// ここに書き込もうとすると失敗する
+    /// ここに書き込むか、ここを消そうとすると失敗する
     broken: Option<&'static str>,
 }
 
@@ -125,6 +125,7 @@ async fn handle(
             Some(file) => ([(header::ETAG, "\"1\""), modified], file.clone()).into_response(),
             None => StatusCode::NOT_FOUND.into_response(),
         },
+        Method::DELETE if state.broken == Some(path) => StatusCode::BAD_REQUEST.into_response(),
         Method::DELETE => {
             state.files.remove(path);
             StatusCode::NO_CONTENT.into_response()

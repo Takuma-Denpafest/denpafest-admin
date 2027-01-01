@@ -19,10 +19,12 @@ import {
   OrganizationService,
 } from "@/gen/denpafest/admin/v1/organization_pb";
 import type { SponsorContent } from "@/gen/denpafest/admin/v1/sponsor_pb";
+import type { ImageTotal } from "@/gen/denpafest/admin/v1/storage_pb";
 import type { SyncSettings } from "@/gen/denpafest/admin/v1/sync_pb";
 import { Photo } from "@/image/Photo";
 import { addSeconds, formatDuration, schedule } from "@/karaoke/duration";
 import { organizationTypeLabels } from "@/organization/labels";
+import { formatSize } from "@/storage/size";
 import { formatDay } from "./dates";
 import { FieldValue } from "./FieldValue";
 import { publishStatusLabels } from "./labels";
@@ -96,6 +98,11 @@ export const syncSettingsFields: ContentField<SyncSettings>[] = [
   { key: "intervalMinutes", label: "間隔", text: ({ intervalMinutes }) => `${intervalMinutes}分` },
   { key: "endpoint", label: "エンドポイント", text: ({ endpoint }) => endpoint },
   { key: "bucket", label: "バケット", text: ({ bucket }) => bucket },
+];
+
+export const imageTotalFields: ContentField<ImageTotal>[] = [
+  { key: "count", label: "枚数", text: ({ count }) => `${count}枚` },
+  { key: "size", label: "容量", text: ({ size }) => formatSize(size) },
 ];
 
 export function formatPrice(price: number) {

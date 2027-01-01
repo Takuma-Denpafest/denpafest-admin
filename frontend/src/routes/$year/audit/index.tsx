@@ -36,6 +36,7 @@ const types = {
   day: EntityType.FESTIVAL_DAY,
   festival: EntityType.FESTIVAL,
   sync: EntityType.SYNC,
+  image: EntityType.IMAGE,
 };
 
 type Search = {

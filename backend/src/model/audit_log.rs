@@ -59,4 +59,5 @@ pub enum EntityType {
     Sponsor,
     Karaoke,
     Bus,
+    Image,
 }

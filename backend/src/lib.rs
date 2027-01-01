@@ -15,6 +15,7 @@ mod opening_hours;
 pub mod publish;
 mod rpc;
 pub mod secret;
+pub mod unused_images;
 
 /// protoから生成したコード
 #[expect(

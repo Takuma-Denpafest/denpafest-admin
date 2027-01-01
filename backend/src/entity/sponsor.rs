@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -65,6 +67,16 @@ impl Entity for SponsorContent {
             .exec(&mut change.tx)
             .await?;
         Ok(sponsor.map(|sponsor| (sponsor.version, (&sponsor).into())))
+    }
+
+    fn images(&self) -> Vec<Uuid> {
+        self.banner.into_iter().chain(self.person_photo).collect()
+    }
+
+    fn drop_missing_images(&mut self, existing: &HashSet<Uuid>) {
+        for image in [&mut self.banner, &mut self.person_photo] {
+            *image = image.filter(|id| existing.contains(id));
+        }
     }
 
     async fn check(&self, change: &mut Change<'_>, _: Uuid) -> Result<(), AppError> {

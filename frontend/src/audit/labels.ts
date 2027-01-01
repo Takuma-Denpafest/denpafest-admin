@@ -13,6 +13,7 @@ export const entityTypeLabels: Record<EntityType, string> = {
   [EntityType.FESTIVAL_DAY]: "開催日",
   [EntityType.FESTIVAL]: "年度",
   [EntityType.SYNC]: "同期の設定",
+  [EntityType.IMAGE]: "使われていない写真",
 };
 
 /** 「出展「たこ焼き」を変更」のように、何をしたかを1行で表す。 */
@@ -26,6 +27,7 @@ export function describeLog({ action, entityType, entityName }: AuditLog): strin
       if (entityType === EntityType.SYNC) return "同期の設定を変更";
       return `${target}を変更`;
     case AuditAction.DELETE:
+      if (entityType === EntityType.IMAGE) return `${type}を削除`;
       return `${target}を削除`;
     case AuditAction.RESTORE:
       return `${target}を前の内容に戻した`;

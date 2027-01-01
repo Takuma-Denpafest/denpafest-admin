@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/options.proto";
+
+// 写真の保存先の整理
+//
+// 保存先は全年度で1つなので、どの年度を開いていても同じものを扱う。
+service StorageService {
+  rpc GetImageUsage(GetImageUsageRequest) returns (GetImageUsageResponse) {
+    option (access).action = "viewStorage";
+  }
+  // 使われていない写真のうち、past_years と expired にあたるものをすべて消す。元には戻せない。
+  rpc DeleteUnusedImages(DeleteUnusedImagesRequest) returns (DeleteUnusedImagesResponse) {
+    option (access).action = "deleteUnusedImages";
+  }
+}
+
+message ImageTotal {
+  uint32 count = 1;
+  // バイト数
+  uint64 size = 2;
+}
+
+message GetImageUsageRequest {}
+
+// アップロードしただけでまだ保存していない写真は、自動で消えるので含めない。
+message GetImageUsageResponse {
+  // 下書きも含めて、どこかのデータが使っている写真
+  ImageTotal used = 1;
+  // 外してから retention_days が過ぎていない写真。まだ消せない
+  ImageTotal recent = 2;
+  // 外してから retention_days が過ぎた写真
+  ImageTotal expired = 3;
+  // 確定した年度の、使われていない写真。外した日によらず消せる
+  ImageTotal past_years = 4;
+  // 外した写真を残す日数
+  uint32 retention_days = 5;
+}
+
+message DeleteUnusedImagesRequest {}
+
+message DeleteUnusedImagesResponse {
+  ImageTotal deleted = 1;
+}

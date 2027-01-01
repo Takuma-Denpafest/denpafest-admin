@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -185,6 +187,18 @@ impl Entity for BoothContent {
 
     fn keep_restricted(&mut self, current: &Self) {
         self.location_id = current.location_id;
+    }
+
+    fn images(&self) -> Vec<Uuid> {
+        let menu = self.menu.iter().filter_map(|item| item.image);
+        self.images.iter().copied().chain(menu).collect()
+    }
+
+    fn drop_missing_images(&mut self, existing: &HashSet<Uuid>) {
+        self.images.retain(|id| existing.contains(id));
+        for item in &mut self.menu {
+            item.image = item.image.filter(|id| existing.contains(id));
+        }
     }
 
     async fn check(&self, change: &mut Change<'_>, id: Uuid) -> Result<(), AppError> {

@@ -17,8 +17,10 @@ pub struct Image {
     pub size: i32,
     pub created_at: Timestamp,
 
-    /// 一度でもデータに付けて保存したか。付けた写真は、監査ログから戻せるように消さない
+    /// 一度でもデータに付けて保存したか。付けた写真は、監査ログから戻せるようにしばらく残す
     pub used: bool,
+    /// 最後にデータから外した日時。ほかのデータがまだ使っていることもある
+    pub removed_at: Option<Timestamp>,
 }
 
 impl Image {

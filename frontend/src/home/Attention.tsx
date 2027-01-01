@@ -3,18 +3,21 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ChevronRightIcon, CircleAlertIcon, type LucideIcon, PencilLineIcon } from "lucide-react";
 import { QueryStatus } from "@/components/QueryStatus";
+import { formatDay } from "@/content/dates";
 import { PublishStatus } from "@/gen/denpafest/admin/v1/content_pb";
 import { EventService } from "@/gen/denpafest/admin/v1/event_pb";
+import { FestivalDayService } from "@/gen/denpafest/admin/v1/festival_day_pb";
 import { NewsService } from "@/gen/denpafest/admin/v1/news_pb";
 import { OrganizationService } from "@/gen/denpafest/admin/v1/organization_pb";
 import { isMissingBooth } from "@/organization/booth";
 
-/** 実行委員が確かめて、対応するもの。押すと、絞り込んだ一覧を開く。 */
+/** 実行委員が確かめて、対応するもの。押すと、その一覧を開く。 */
 export function Attention() {
   const organizations = useQuery(OrganizationService.method.listOrganizations);
   const events = useQuery(EventService.method.listEvents);
   const news = useQuery(NewsService.method.listNews);
-  const queries = [organizations, events, news];
+  const days = useQuery(FestivalDayService.method.listFestivalDays);
+  const queries = [organizations, events, news, days];
   // 一部だけを見て「なし」と出さないように、すべてそろうまで待つ。
   const waiting = queries.find(({ isError }) => isError) ?? queries.find(({ data }) => !data);
 
@@ -29,6 +32,16 @@ export function Attention() {
       warning: true,
       label: "出展がまだない団体",
       names: items.filter(isMissingBooth).map(({ organization }) => organization?.name ?? ""),
+    },
+    {
+      to: "/$year/days",
+      icon: CircleAlertIcon,
+      warning: true,
+      label: "タイムテーブルが未入力の開催日",
+      names: (days.data?.items ?? [])
+        .flatMap(({ content }) => content ?? [])
+        .filter(({ timetable }) => timetable.length === 0)
+        .map(({ date }) => formatDay(date)),
     },
     {
       ...draft,

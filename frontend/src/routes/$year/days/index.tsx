@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { useState } from "react";
 import { v7 as uuidv7 } from "uuid";
 import { useSession } from "@/auth/session";
@@ -42,7 +43,8 @@ function DayList() {
             <TableHeader>
               <TableRow>
                 <TableHead>日付</TableHead>
-                <TableHead className="w-full">開場時間</TableHead>
+                <TableHead className="@max-sm:hidden">開場時間</TableHead>
+                <TableHead className="w-full">タイムテーブル</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -59,6 +61,7 @@ function DayList() {
 
 function DayRow({ item: { id, content } }: { item: ListFestivalDaysResponse_Item }) {
   if (!content) return null;
+  const timetable = content.timetable.length > 0 ? `${content.timetable.length}件` : "未入力";
   return (
     <TableRow className="relative">
       <TableCell>
@@ -71,8 +74,23 @@ function DayRow({ item: { id, content } }: { item: ListFestivalDaysResponse_Item
           {formatDay(content.date)}
         </Link>
       </TableCell>
-      <TableCell className="tabular-nums">
+      <TableCell className="tabular-nums @max-sm:hidden">
         {content.opensAt}〜{content.closesAt}
+      </TableCell>
+      <TableCell>
+        <Link
+          from={Route.fullPath}
+          to="/$year/days/$id"
+          params={(prev) => ({ ...prev, id })}
+          search={{ tab: "timetable" }}
+          aria-label={`${formatDay(content.date)}のタイムテーブル、${timetable}`}
+          className={cn(
+            "relative z-1 underline decoration-border underline-offset-4",
+            content.timetable.length === 0 && "text-warning",
+          )}
+        >
+          {timetable}
+        </Link>
       </TableCell>
     </TableRow>
   );

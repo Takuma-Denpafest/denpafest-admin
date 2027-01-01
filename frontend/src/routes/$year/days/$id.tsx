@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { useEffect } from "react";
+import { type FormEvent, useCallback, useEffect } from "react";
 import { BackLink } from "@/components/BackLink";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { FormSection } from "@/components/FormSection";
@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { QueryStatus } from "@/components/QueryStatus";
 import { TextField } from "@/components/TextField";
 import { buttonVariants } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDay } from "@/content/dates";
 import { EditorForm } from "@/content/EditorForm";
 import { ContentView, festivalDayFields } from "@/content/fields";
@@ -25,7 +26,13 @@ import {
   type GetFestivalDayResponse,
 } from "@/gen/denpafest/admin/v1/festival_day_pb";
 
-export const Route = createFileRoute("/$year/days/$id")({ component: DayDetail });
+export const Route = createFileRoute("/$year/days/$id")({
+  validateSearch: (search): { tab?: "timetable" } =>
+    search.tab === "timetable" ? { tab: "timetable" } : {},
+  component: DayDetail,
+});
+
+type Tab = "time" | "timetable";
 
 function DayDetail() {
   const { id } = Route.useParams();
@@ -87,6 +94,8 @@ function DayPage({ day }: { day: GetFestivalDayResponse }) {
 
 function Editor({ day }: { day: GetFestivalDayResponse }) {
   const { id, year } = Route.useParams();
+  const { tab = "time" } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const { refetch } = useQuery(
     FestivalDayService.method.getFestivalDay,
     { id },
@@ -112,55 +121,89 @@ function Editor({ day }: { day: GetFestivalDayResponse }) {
     if (stale) refetch();
   }, [stale, refetch]);
 
+  const openTab = useCallback(
+    (tab: Tab) =>
+      navigate({
+        search: tab === "timetable" ? { tab } : {},
+        replace: true,
+        resetScroll: false,
+      }),
+    [navigate],
+  );
+  // 直すところが隠れたままにならないように、そのタブを開く。
+  const failed = error?.field;
+  useEffect(() => {
+    if (failed) openTab(failed.startsWith("timetable") ? "timetable" : "time");
+  }, [failed, openTab]);
+  const revealInvalid = (owner: Tab) => async (event: FormEvent) => {
+    if (owner === tab) return;
+    // 隠れた入力欄には、ブラウザーが誤りを表示できない。
+    event.preventDefault();
+    const input = event.target as HTMLInputElement;
+    if (input.form?.querySelector(":invalid") !== input) return;
+    await openTab(owner);
+    requestAnimationFrame(() => input.reportValidity());
+  };
+
   return (
     <EditorForm editor={editor} fields={festivalDayFields}>
-      <FormSection title="日時">
-        <div className="flex flex-wrap items-start gap-3">
-          <div className="w-44">
-            <TextField
-              id="date"
-              label="日付"
-              type="date"
-              required
-              min={`${year}-01-01`}
-              max={`${year}-12-31`}
-              value={form.date}
-              onChange={(date) => change({ date })}
-              error={errorOf("date")}
+      <Tabs value={tab} onValueChange={openTab}>
+        <TabsList>
+          <TabsTrigger value="time">日時</TabsTrigger>
+          <TabsTrigger value="timetable">タイムテーブル</TabsTrigger>
+        </TabsList>
+        <TabsContent value="time" keepMounted onInvalidCapture={revealInvalid("time")}>
+          <FormSection>
+            <div className="flex flex-wrap items-start gap-3">
+              <div className="w-44">
+                <TextField
+                  id="date"
+                  label="日付"
+                  type="date"
+                  required
+                  min={`${year}-01-01`}
+                  max={`${year}-12-31`}
+                  value={form.date}
+                  onChange={(date) => change({ date })}
+                  error={errorOf("date")}
+                />
+              </div>
+              <div className="w-32">
+                <TextField
+                  id="opens-at"
+                  label="開場"
+                  type="time"
+                  required
+                  value={form.opensAt}
+                  onChange={(opensAt) => change({ opensAt })}
+                  error={errorOf("opens_at")}
+                />
+              </div>
+              <div className="w-32">
+                <TextField
+                  id="closes-at"
+                  label="閉場"
+                  type="time"
+                  required
+                  value={form.closesAt}
+                  onChange={(closesAt) => change({ closesAt })}
+                  error={errorOf("closes_at")}
+                />
+              </div>
+            </div>
+          </FormSection>
+          <ReviewSection review={review} from={opened.content.date} next={form} />
+        </TabsContent>
+        <TabsContent value="timetable" keepMounted onInvalidCapture={revealInvalid("timetable")}>
+          <FormSection>
+            <TimetableRows
+              rows={form.timetable}
+              onChange={(timetable) => change({ timetable })}
+              error={error}
             />
-          </div>
-          <div className="w-32">
-            <TextField
-              id="opens-at"
-              label="開場"
-              type="time"
-              required
-              value={form.opensAt}
-              onChange={(opensAt) => change({ opensAt })}
-              error={errorOf("opens_at")}
-            />
-          </div>
-          <div className="w-32">
-            <TextField
-              id="closes-at"
-              label="閉場"
-              type="time"
-              required
-              value={form.closesAt}
-              onChange={(closesAt) => change({ closesAt })}
-              error={errorOf("closes_at")}
-            />
-          </div>
-        </div>
-      </FormSection>
-      <ReviewSection review={review} from={opened.content.date} next={form} />
-      <FormSection title="タイムテーブル">
-        <TimetableRows
-          rows={form.timetable}
-          onChange={(timetable) => change({ timetable })}
-          error={error}
-        />
-      </FormSection>
+          </FormSection>
+        </TabsContent>
+      </Tabs>
     </EditorForm>
   );
 }

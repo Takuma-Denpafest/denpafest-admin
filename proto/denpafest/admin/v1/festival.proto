@@ -9,6 +9,13 @@ import "denpafest/admin/v1/options.proto";
 // どの年度を操作するかは、すべてのRPCで `festival-year` ヘッダーに開催年を入れて指定する。
 // 省くと公開中の年度、なければ最も新しい年度になる。
 service FestivalService {
+  // 基本情報を返す。
+  rpc GetFestival(GetFestivalRequest) returns (GetFestivalResponse) {
+    option (access).action = "viewFestival";
+  }
+  rpc UpdateFestival(UpdateFestivalRequest) returns (UpdateFestivalResponse) {
+    option (access).action = "editFestival";
+  }
   // 年度を準備中として作る。実行委員会とそのパスワードは新しい年度でもそのまま使える。
   // 同じIDで送り直しても1つしか作らない。
   rpc CreateFestival(CreateFestivalRequest) returns (CreateFestivalResponse) {
@@ -38,6 +45,31 @@ message Festival {
   string name = 3;
   FestivalStatus status = 4;
 }
+
+// 基本情報。任意の項目は、なければ空
+message FestivalContent {
+  int32 edition = 1;
+  string name = 2;
+  string theme = 3;
+  string theme_description = 4;
+  string greeting_student = 5;
+  string greeting_principal = 6;
+}
+
+message GetFestivalRequest {}
+
+message GetFestivalResponse {
+  uint64 version = 1;
+  FestivalContent content = 2;
+  bool can_edit = 3;
+}
+
+message UpdateFestivalRequest {
+  uint64 version = 1;
+  FestivalContent content = 2;
+}
+
+message UpdateFestivalResponse {}
 
 message CreateFestivalRequest {
   // 画面側で作るUUID

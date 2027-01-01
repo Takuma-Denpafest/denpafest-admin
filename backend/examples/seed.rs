@@ -123,6 +123,14 @@ const DAYS: [(&str, &str, &str); 2] = [
     ("2027-11-07", "10:00", "15:00"),
 ];
 
+/// 1日目だけに入れる。時刻、内容、色
+const TIMETABLE: [(&str, &str, &str); 4] = [
+    ("09:45", "開会式", "#f2c14e"),
+    ("10:00", "開場", "#7fb685"),
+    ("13:00", "軽音ライブ", "#6c9bd2"),
+    ("16:00", "閉場", "#d9776c"),
+];
+
 const LOCATIONS: [&str; 6] = [
     "中庭",
     "正門前",
@@ -311,9 +319,29 @@ const NEWS: [News; 4] = [
 ];
 
 async fn add_samples(admin: &Admin) -> anyhow::Result<()> {
+    let info = admin.call("FestivalService/GetFestival", json!({})).await?;
+    let mut content = info["content"].clone();
+    content["theme"] = json!("つながる");
+    content["themeDescription"] = json!("学校とまちをつなぐ2日間にします。");
+    content["greetingStudent"] = json!("見本の挨拶です。\nぜひお越しください。");
+    let body = json!({ "version": info["version"], "content": content });
+    admin.call("FestivalService/UpdateFestival", body).await?;
+
     let mut days = Vec::new();
     for (date, opens_at, closes_at) in DAYS {
-        let content = json!({ "date": date, "opensAt": opens_at, "closesAt": closes_at });
+        let timetable: Vec<_> = TIMETABLE
+            .iter()
+            .filter(|_| days.is_empty())
+            .map(|(starts_at, label, color)| {
+                json!({ "startsAt": starts_at, "label": label, "color": color })
+            })
+            .collect();
+        let content = json!({
+            "date": date,
+            "opensAt": opens_at,
+            "closesAt": closes_at,
+            "timetable": timetable,
+        });
         days.push(
             admin
                 .create(

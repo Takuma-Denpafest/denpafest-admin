@@ -8,8 +8,8 @@ use crate::{
     access::{Access, Principal},
     change::Change,
     entity::{
-        BoothContent, Entity, EventContent, FestivalDayContent, LocationContent, NewsContent,
-        OrganizationContent, optional,
+        BoothContent, Entity, EventContent, FestivalContent, FestivalDayContent, LocationContent,
+        NewsContent, OrganizationContent, optional,
     },
     error::AppError,
     model::{AuditAction, AuditLog, EntityType},
@@ -106,7 +106,8 @@ impl AuditService for Audit {
             EntityType::Booth => target::<BoothContent>(&mut change, &log, rights).await?,
             EntityType::Event => target::<EventContent>(&mut change, &log, rights).await?,
             EntityType::News => target::<NewsContent>(&mut change, &log, rights).await?,
-            EntityType::Festival | EntityType::Sync => Target::default(),
+            EntityType::Festival => target::<FestivalContent>(&mut change, &log, rights).await?,
+            EntityType::Sync => Target::default(),
         };
         drop(change);
         let read = |json: &Option<toasty::Json<Value>>| {
@@ -155,7 +156,12 @@ impl AuditService for Audit {
             EntityType::Booth => change.restore::<BoothContent>(&log, version, limited).await,
             EntityType::Event => change.restore::<EventContent>(&log, version, limited).await,
             EntityType::News => change.restore::<NewsContent>(&log, version, limited).await,
-            EntityType::Festival | EntityType::Sync => Err(AppError::NotFound),
+            EntityType::Festival => {
+                change
+                    .restore::<FestivalContent>(&log, version, limited)
+                    .await
+            }
+            EntityType::Sync => Err(AppError::NotFound),
         }?;
         change.commit().await?;
         Response::ok(RestoreResponse::default())
@@ -240,7 +246,7 @@ fn read_content(entity_type: EntityType, json: Value) -> Result<pb::Content, App
                 serde_json::from_value(json).map_err(anyhow::Error::from)?;
             Kind::Sync(Box::new((&settings).into()))
         }
-        EntityType::Festival => return Err(anyhow::anyhow!("festivals have no content").into()),
+        EntityType::Festival => parse::<FestivalContent>(json)?,
     };
     Ok(wrap(kind))
 }
@@ -249,6 +255,12 @@ fn wrap(kind: Kind) -> pb::Content {
     pb::Content {
         kind: Some(kind),
         ..Default::default()
+    }
+}
+
+impl From<&FestivalContent> for Kind {
+    fn from(content: &FestivalContent) -> Self {
+        Self::Festival(Box::new(content.into()))
     }
 }
 

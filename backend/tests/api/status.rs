@@ -21,6 +21,7 @@ async fn add_festival(db: &mut Db, year: i32, status: FestivalStatus) {
         edition: 1,
         name: format!("テスト{year}"),
         status: status,
+        info_version: 1,
         changed_at: Timestamp::now(),
     })
     .exec(db)

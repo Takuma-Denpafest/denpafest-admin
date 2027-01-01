@@ -3,6 +3,8 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
+    audit::restore,
+    booth::{info, save, setup},
     login::{register, session, start},
     support::{Client, Reply},
 };
@@ -139,4 +141,67 @@ async fn invalid_festivals_are_rejected_with_the_field() {
     }
     assert_eq!(Festival::all().exec(&mut db).await.unwrap().len(), 1);
     test_db.drop().await;
+}
+
+#[tokio::test]
+async fn basic_information_is_edited_and_undone() {
+    let s = setup().await;
+    let get = async || {
+        let reply = s.admin.call("FestivalService/GetFestival", json!({})).await;
+        reply.ok()
+    };
+    let update = |version: &Value, content: Value| {
+        s.admin.call(
+            "FestivalService/UpdateFestival",
+            json!({ "version": version, "content": content }),
+        )
+    };
+    let opened = get().await;
+    assert_eq!(opened["canEdit"], true);
+    let content = json!({
+        "edition": 3,
+        "name": " 第3回電波祭 ",
+        "theme": "つながる",
+        "greetingStudent": "ようこそ。\n楽しんでください。",
+    });
+    // ほかのデータの変更は、基本情報の保存とぶつからない。
+    save(&s.admin, &s.booth, json!({ "name": "変更後" }))
+        .await
+        .ok();
+    update(&opened["version"], content.clone()).await.ok();
+    let saved = get().await;
+    assert_eq!(saved["content"]["name"], "第3回電波祭");
+    assert_eq!(saved["content"]["theme"], "つながる");
+    let reply = update(&opened["version"], content).await;
+    assert_eq!(reply.code(), "aborted");
+
+    for (field, value) in [
+        ("edition", json!(0)),
+        ("name", json!("")),
+        ("theme", json!("1\n2")),
+    ] {
+        let mut wrong = saved["content"].clone();
+        wrong[field] = value;
+        let reply = update(&saved["version"], wrong).await;
+        assert_eq!(info(&reply).field, field);
+    }
+    for method in ["GetFestival", "UpdateFestival"] {
+        let reply = s
+            .member
+            .call(&format!("FestivalService/{method}"), json!({}))
+            .await;
+        assert_eq!(reply.code(), "permission_denied", "{method}");
+    }
+
+    let filter = json!({ "entityType": "ENTITY_TYPE_FESTIVAL" });
+    let logs = s
+        .admin
+        .call("AuditService/ListAuditLogs", filter)
+        .await
+        .ok();
+    restore(&s.admin, logs["items"][0]["entityId"].as_str().unwrap())
+        .await
+        .ok();
+    assert_eq!(get().await["content"], opened["content"]);
+    s.test_db.drop().await;
 }

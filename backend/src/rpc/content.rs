@@ -6,11 +6,13 @@ use uuid::Uuid;
 use super::parse_id;
 use crate::{
     entity::{
-        BoothContent, EventContent, FestivalDayContent, LocationContent, MenuItemContent,
-        NewsContent, OrganizationContent, SessionContent, optional,
+        BoothContent, EventContent, FestivalContent, FestivalDayContent, LocationContent,
+        MenuItemContent, NewsContent, OrganizationContent, SessionContent, TimetableItemContent,
+        optional,
     },
     error::AppError,
     model::{OrganizationType, PublishStatus},
+    opening_hours::{DayUse, NewSessions},
     proto::denpafest::admin::v1::{self as pb, ErrorReason},
 };
 
@@ -49,6 +51,54 @@ pub fn festival_day(
         date,
         opens_at: parse_time("opens_at".to_owned(), &content.opens_at)?,
         closes_at: parse_time("closes_at".to_owned(), &content.closes_at)?,
+        timetable: timetable(&content.timetable)?,
+    })
+}
+
+fn timetable(items: &[pb::TimetableItem]) -> Result<Vec<TimetableItemContent>, AppError> {
+    let mut timetable = items
+        .iter()
+        .enumerate()
+        .map(|(i, item)| {
+            Ok(TimetableItemContent {
+                starts_at: parse_time(format!("timetable.{i}.starts_at"), &item.starts_at)?,
+                label: item.label.trim().to_owned(),
+                color: item.color.to_ascii_lowercase(),
+            })
+        })
+        .collect::<Result<Vec<_>, AppError>>()?;
+    timetable.sort_unstable();
+    Ok(timetable)
+}
+
+/// 1日の時刻の、新しい値
+pub fn day_sessions(items: &[pb::DaySessions]) -> Result<Vec<NewSessions>, AppError> {
+    items
+        .iter()
+        .map(|item| {
+            let time = |value: &str| parse_time("sessions".to_owned(), value);
+            Ok(NewSessions {
+                id: parse_id("id", &item.id)?,
+                version: item.version,
+                sessions: item
+                    .times
+                    .iter()
+                    .map(|session| Ok((time(&session.starts_at)?, time(&session.ends_at)?)))
+                    .collect::<Result<_, AppError>>()?,
+            })
+        })
+        .collect()
+}
+
+pub fn festival(content: Option<pb::FestivalContent>) -> Result<FestivalContent, AppError> {
+    let content = required(content)?;
+    Ok(FestivalContent {
+        edition: content.edition,
+        name: content.name.trim().to_owned(),
+        theme: optional(&content.theme),
+        theme_description: optional(&content.theme_description),
+        greeting_student: optional(&content.greeting_student),
+        greeting_principal: optional(&content.greeting_principal),
     })
 }
 
@@ -173,6 +223,58 @@ impl From<&FestivalDayContent> for pb::FestivalDayContent {
             date: content.date.to_string(),
             opens_at: format_time(content.opens_at),
             closes_at: format_time(content.closes_at),
+            timetable: content
+                .timetable
+                .iter()
+                .map(|item| pb::TimetableItem {
+                    starts_at: format_time(item.starts_at),
+                    label: item.label.clone(),
+                    color: item.color.clone(),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        }
+    }
+}
+
+impl From<&FestivalContent> for pb::FestivalContent {
+    fn from(content: &FestivalContent) -> Self {
+        let text = |text: &Option<String>| text.clone().unwrap_or_default();
+        Self {
+            edition: content.edition,
+            name: content.name.clone(),
+            theme: text(&content.theme),
+            theme_description: text(&content.theme_description),
+            greeting_student: text(&content.greeting_student),
+            greeting_principal: text(&content.greeting_principal),
+            ..Default::default()
+        }
+    }
+}
+
+impl From<DayUse> for pb::get_festival_day_response::Use {
+    fn from(used: DayUse) -> Self {
+        let times = used
+            .sessions
+            .iter()
+            .map(|(starts_at, ends_at)| pb::day_sessions::Time {
+                starts_at: format_time(*starts_at),
+                ends_at: format_time(*ends_at),
+                ..Default::default()
+            })
+            .collect();
+        Self {
+            sessions: Some(pb::DaySessions {
+                id: used.id.to_string(),
+                version: used.version,
+                times,
+                ..Default::default()
+            })
+            .into(),
+            name: used.name,
+            organization_name: used.organization_name,
+            status: pb::PublishStatus::from(used.status).into(),
             ..Default::default()
         }
     }

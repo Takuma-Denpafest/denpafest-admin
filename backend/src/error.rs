@@ -27,6 +27,12 @@ pub enum AppError {
     },
     #[error("saved by someone else first")]
     Conflict,
+    /// 確認した後に、開催日を使う出展か企画が変わった
+    #[error("sessions changed after they were reviewed")]
+    SessionsChanged,
+    /// 開場時間からはみ出す出展か企画が残る
+    #[error("sessions outside opening hours")]
+    SessionsOutside { names: Vec<String> },
     /// 使っているデータがあるので消せない
     #[error("still in use")]
     InUse { used_by: Vec<String> },
@@ -92,6 +98,15 @@ impl From<AppError> for ConnectError {
                 })),
             AppError::Conflict => {
                 Self::new(ErrorCode::Aborted, message).with_detail(info(ErrorReason::Conflict))
+            }
+            AppError::SessionsChanged => Self::new(ErrorCode::Aborted, message)
+                .with_detail(info(ErrorReason::SessionsChanged)),
+            AppError::SessionsOutside { names } => {
+                Self::failed_precondition(message).with_detail(detail(&ErrorInfo {
+                    reason: ErrorReason::SessionsOutside.into(),
+                    related: names,
+                    ..Default::default()
+                }))
             }
             AppError::InUse { used_by } => {
                 Self::failed_precondition(message).with_detail(detail(&ErrorInfo {

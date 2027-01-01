@@ -16,6 +16,7 @@ use toasty::Db;
 use uuid::Uuid;
 
 use crate::{
+    entity::FestivalDayContent,
     error::AppError,
     model::{
         Booth, Event, Festival, FestivalDay, FestivalStatus, Image, Location, News,
@@ -61,6 +62,7 @@ impl Snapshot {
             return Ok(None);
         };
         let days = FestivalDay::filter_by_festival_id(festival.id)
+            .include(FestivalDay::fields().timetable())
             .order_by(FestivalDay::fields().date().asc())
             .exec(&mut tx)
             .await?;
@@ -124,7 +126,7 @@ impl Snapshot {
                     "date": day.date.to_string(),
                     "opens_at": date_time(day.date, day.opens_at),
                     "closes_at": date_time(day.date, day.closes_at),
-                    "timetable": [],
+                    "timetable": timetable(day),
                 })
             })
             .collect();
@@ -158,6 +160,20 @@ impl Snapshot {
             "sponsors": { "schema_version": SCHEMA_VERSION, "sponsors": [] },
         })
     }
+}
+
+fn timetable(day: &FestivalDay) -> Vec<Value> {
+    FestivalDayContent::from(day)
+        .timetable
+        .into_iter()
+        .map(|item| {
+            json!({
+                "starts_at": date_time(day.date, item.starts_at),
+                "label": item.label,
+                "color": item.color,
+            })
+        })
+        .collect()
 }
 
 fn booth(booth: &Booth) -> Value {

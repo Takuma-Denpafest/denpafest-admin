@@ -2,6 +2,7 @@
 
 mod booth;
 mod event;
+mod festival;
 mod festival_day;
 mod location;
 mod news;
@@ -10,7 +11,8 @@ mod parts;
 
 pub use booth::{BoothContent, MenuItemContent};
 pub use event::EventContent;
-pub use festival_day::FestivalDayContent;
+pub use festival::{FestivalContent, check_edition};
+pub use festival_day::{FestivalDayContent, TimetableItemContent};
 pub use location::LocationContent;
 pub use news::NewsContent;
 pub use organization::OrganizationContent;

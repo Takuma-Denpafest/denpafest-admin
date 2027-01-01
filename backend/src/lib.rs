@@ -11,6 +11,7 @@ pub mod http;
 pub mod images;
 mod login_limiter;
 pub mod model;
+mod opening_hours;
 pub mod publish;
 mod rpc;
 pub mod secret;

@@ -5,7 +5,7 @@ use super::{Entity, check_name};
 use crate::{
     change::Change,
     error::AppError,
-    model::{Booth, EntityType, Event, Location},
+    model::{Booth, EntityType, Event, Karaoke, Location},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,9 +69,14 @@ impl Entity for LocationContent {
         let events = Event::filter(Event::fields().location_id().eq(id))
             .exec(&mut change.tx)
             .await?;
+        let karaoke = Karaoke::filter(Karaoke::fields().location_id().eq(id))
+            .first()
+            .exec(&mut change.tx)
+            .await?;
         let booths = booths.into_iter().map(|booth| booth.name);
         Ok(booths
             .chain(events.into_iter().map(|event| event.title))
+            .chain(karaoke.map(|karaoke| karaoke.title))
             .collect())
     }
 

@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/content.proto";
+import "denpafest/admin/v1/options.proto";
+
+// バス。年度に1路線だけ
+service BusService {
+  rpc GetBus(GetBusRequest) returns (GetBusResponse) {
+    option (access).action = "viewBus";
+  }
+  // 同じ内容で送り直しても失敗しない。
+  rpc CreateBus(CreateBusRequest) returns (CreateBusResponse) {
+    option (access).action = "createBus";
+  }
+  // 停留所と便も含めて、まとめて置き換える。
+  rpc UpdateBus(UpdateBusRequest) returns (UpdateBusResponse) {
+    option (access).action = "editBus";
+  }
+  rpc DeleteBus(DeleteBusRequest) returns (DeleteBusResponse) {
+    option (access).action = "deleteBus";
+  }
+}
+
+// バスの内容。1回の保存と、変更履歴の単位。下書きはなく、保存した内容が次の同期で公開される
+message BusContent {
+  // 路線名
+  string name = 1;
+  // 往路
+  BusDirection outbound = 2;
+  // 復路
+  BusDirection inbound = 3;
+}
+
+message BusDirection {
+  // 停留所の名前。通る順に2つ以上
+  repeated string stops = 1;
+  // 発車の早い順に返す
+  repeated BusTrip trips = 2;
+}
+
+// 1便
+message BusTrip {
+  string festival_day_id = 1;
+  // HH:MM。停留所と同じ順、同じ数
+  repeated string times = 2;
+}
+
+message GetBusRequest {}
+
+message GetBusResponse {
+  // まだなければ、空と0
+  BusContent content = 1;
+  uint64 version = 2;
+  LiveState live_state = 3;
+  bool can_edit = 4;
+}
+
+message CreateBusRequest {
+  BusContent content = 1;
+}
+
+message CreateBusResponse {}
+
+message UpdateBusRequest {
+  // 編集を始めたときの版番号
+  uint64 version = 1;
+  BusContent content = 2;
+}
+
+message UpdateBusResponse {}
+
+message DeleteBusRequest {
+  uint64 version = 1;
+}
+
+message DeleteBusResponse {}

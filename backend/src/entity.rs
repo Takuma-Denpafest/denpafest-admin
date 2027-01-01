@@ -1,22 +1,28 @@
 //! 1件として保存し、巻き戻すデータ
 
 mod booth;
+mod bus;
 mod event;
 mod festival;
 mod festival_day;
+mod karaoke;
 mod location;
 mod news;
 mod organization;
 mod parts;
+mod sponsor;
 
 pub use booth::{BoothContent, MenuItemContent};
+pub use bus::{BusContent, BusDirectionContent, BusTripContent};
 pub use event::EventContent;
 pub use festival::{FestivalContent, check_edition};
 pub use festival_day::{FestivalDayContent, TimetableItemContent};
+pub use karaoke::{KaraokeContent, KaraokeEntryContent, KaraokeSongContent};
 pub use location::LocationContent;
 pub use news::NewsContent;
 pub use organization::OrganizationContent;
 pub use parts::SessionContent;
+pub use sponsor::SponsorContent;
 
 use serde::{Serialize, de::DeserializeOwned};
 use uuid::Uuid;

@@ -4,11 +4,13 @@ use jiff::civil::{Date, Time};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{Entity, check_name};
+use super::{Entity, check_name, parts::check_year};
 use crate::{
     change::Change,
     error::AppError,
-    model::{BoothSession, EntityType, EventSession, Festival, FestivalDay, TimetableItem},
+    model::{
+        BoothSession, BusRoute, BusTrip, EntityType, EventSession, FestivalDay, TimetableItem,
+    },
     proto::denpafest::admin::v1::ErrorReason,
 };
 
@@ -94,10 +96,7 @@ impl Entity for FestivalDayContent {
             return Err(AppError::invalid("closes_at", ErrorReason::EndsBeforeStart));
         }
         self.check_timetable()?;
-        let festival = Festival::get_by_id(&mut change.tx, change.festival_id).await?;
-        if i32::from(self.date.year()) != festival.year {
-            return Err(AppError::invalid("date", ErrorReason::OutsideFestivalYear));
-        }
+        check_year(change, "date", self.date).await?;
         let same_date = FestivalDay::filter_by_festival_id(change.festival_id)
             .filter(FestivalDay::fields().date().eq(self.date))
             .filter(FestivalDay::fields().id().ne(id))
@@ -147,13 +146,25 @@ impl Entity for FestivalDayContent {
             .include(EventSession::fields().event())
             .exec(&mut change.tx)
             .await?;
+        let bus = BusTrip::filter_by_festival_day_id(id)
+            .first()
+            .exec(&mut change.tx)
+            .await?;
+        let bus = match bus {
+            Some(trip) => Some(
+                BusRoute::get_by_id(&mut change.tx, trip.bus_route_id)
+                    .await?
+                    .name,
+            ),
+            None => None,
+        };
         let booths = booths
             .into_iter()
             .map(|session| session.booth.into_inner().name);
         let events = events
             .into_iter()
             .map(|session| session.event.into_inner().title);
-        let names: BTreeSet<_> = booths.chain(events).collect();
+        let names: BTreeSet<_> = booths.chain(events).chain(bus).collect();
         Ok(names.into_iter().collect())
     }
 

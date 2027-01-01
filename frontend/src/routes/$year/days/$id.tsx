@@ -16,6 +16,7 @@ import { EditorForm } from "@/content/EditorForm";
 import { ContentView, festivalDayFields } from "@/content/fields";
 import { useEditor } from "@/content/useEditor";
 import { toContent, toForm } from "@/day/form";
+import { KaraokeNotice } from "@/day/KaraokeNotice";
 import { ReviewSection } from "@/day/ReviewSection";
 import { TimetableRows } from "@/day/TimetableRows";
 import { useReview } from "@/day/useReview";
@@ -191,6 +192,7 @@ function Editor({ day }: { day: GetFestivalDayResponse }) {
                 />
               </div>
             </div>
+            <KaraokeNotice from={opened.content.date} to={form.date} />
           </FormSection>
           <ReviewSection review={review} from={opened.content.date} next={form} />
         </TabsContent>

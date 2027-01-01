@@ -1,15 +1,18 @@
 mod audit;
 mod auth;
 mod booth;
+mod bus;
 mod content;
 mod credential;
 mod event;
 mod festival;
 mod festival_day;
+mod karaoke;
 mod live;
 mod location;
 mod news;
 mod organization;
+mod sponsor;
 mod status;
 mod sync;
 
@@ -35,6 +38,9 @@ pub fn router(access: &Access, publisher: &Publisher) -> Router {
         .add_service(Arc::new(booth::Booths(access.clone())))
         .add_service(Arc::new(event::Events(access.clone())))
         .add_service(Arc::new(news::NewsRpc(access.clone())))
+        .add_service(Arc::new(sponsor::Sponsors(access.clone())))
+        .add_service(Arc::new(karaoke::KaraokeRpc(access.clone())))
+        .add_service(Arc::new(bus::BusRpc(access.clone())))
         .add_service(Arc::new(audit::Audit(access.clone())))
         .add_service(Arc::new(sync::Sync {
             access: access.clone(),

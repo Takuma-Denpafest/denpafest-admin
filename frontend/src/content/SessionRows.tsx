@@ -1,4 +1,5 @@
 import { useQuery } from "@connectrpc/connect-query";
+import { useState } from "react";
 import { v7 as uuidv7 } from "uuid";
 import type { ApiError } from "@/api/errors";
 import { Row, RowDelete, RowList } from "@/components/RowList";
@@ -20,6 +21,7 @@ type Props = {
 
 /** 開催日ごとの時刻。1日を複数に分けてもよい */
 export function SessionRows({ label, rows, onChange, error }: Props) {
+  const [added, setAdded] = useState("");
   const list = useQuery(FestivalDayService.method.listFestivalDays);
   const days = (list.data?.items ?? []).flatMap(({ id, content }) =>
     content ? [{ id, ...content }] : [],
@@ -31,9 +33,11 @@ export function SessionRows({ label, rows, onChange, error }: Props) {
     // まだ入力していない日を、開場時間のまま入れる。
     const day = days.find(({ id }) => !rows.some((row) => row.festivalDayId === id)) ?? days[0];
     if (!day) return;
+    const key = uuidv7();
+    setAdded(key);
     onChange([
       ...rows,
-      { key: uuidv7(), festivalDayId: day.id, startsAt: day.opensAt, endsAt: day.closesAt },
+      { key, festivalDayId: day.id, startsAt: day.opensAt, endsAt: day.closesAt },
     ]);
   }
 
@@ -53,7 +57,13 @@ export function SessionRows({ label, rows, onChange, error }: Props) {
               <Row
                 key={row.key}
                 title={`${index + 1}件目`}
-                actions={
+                added={row.key === added}
+                invalid={!!outside || !!failed}
+                summary={{
+                  main: day && formatDay(day.date),
+                  tail: row.startsAt && row.endsAt && `${row.startsAt}〜${row.endsAt}`,
+                }}
+                remove={
                   <RowDelete
                     label={`${index + 1}件目の${label}を削除`}
                     onClick={() => onChange(rows.filter((other) => other !== row))}

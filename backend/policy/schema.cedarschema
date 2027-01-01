@@ -40,7 +40,10 @@ action listFestivalDays, listLocations in [viewOwnFestival] appliesTo {
 action
   editFestival, createFestivalDay, editFestivalDay, deleteFestivalDay,
   createLocation, editLocation, deleteLocation, reorderLocations,
-  reorderBooths
+  reorderBooths,
+  createSponsor, editSponsor, deleteSponsor, reorderSponsors,
+  createKaraoke, editKaraoke, deleteKaraoke,
+  createBus, editBus, deleteBus
 in [change] appliesTo {
   principal: Organization,
   resource: Festival,
@@ -105,7 +108,10 @@ action assignLocation, markNewsImportant in [change] appliesTo {
   resource: Organization,
 };
 
-action viewFestival, viewFestivalDay, listOrganizations, listBooths, viewPasswords appliesTo {
+action
+  viewFestival, viewFestivalDay, listOrganizations, listBooths, viewPasswords,
+  listSponsors, viewSponsor, viewKaraoke, viewBus
+appliesTo {
   principal: Organization,
   resource: Festival,
 };

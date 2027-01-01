@@ -1,7 +1,9 @@
 import { useQuery } from "@connectrpc/connect-query";
 import type { ReactNode } from "react";
+import { useSession } from "@/auth/session";
 import { ColorChip } from "@/components/ColorChip";
 import type { BoothContent } from "@/gen/denpafest/admin/v1/booth_pb";
+import type { BusContent, BusDirection } from "@/gen/denpafest/admin/v1/bus_pb";
 import type { PublishStatus, Session } from "@/gen/denpafest/admin/v1/content_pb";
 import type { EventContent } from "@/gen/denpafest/admin/v1/event_pb";
 import {
@@ -9,11 +11,17 @@ import {
   FestivalDayService,
 } from "@/gen/denpafest/admin/v1/festival_day_pb";
 import type { FestivalContent } from "@/gen/denpafest/admin/v1/festival_pb";
+import type { KaraokeContent } from "@/gen/denpafest/admin/v1/karaoke_pb";
 import { type LocationContent, LocationService } from "@/gen/denpafest/admin/v1/location_pb";
 import type { NewsContent } from "@/gen/denpafest/admin/v1/news_pb";
-import type { OrganizationContent } from "@/gen/denpafest/admin/v1/organization_pb";
+import {
+  type OrganizationContent,
+  OrganizationService,
+} from "@/gen/denpafest/admin/v1/organization_pb";
+import type { SponsorContent } from "@/gen/denpafest/admin/v1/sponsor_pb";
 import type { SyncSettings } from "@/gen/denpafest/admin/v1/sync_pb";
 import { Photo } from "@/image/Photo";
+import { addSeconds, formatDuration, schedule } from "@/karaoke/duration";
 import { organizationTypeLabels } from "@/organization/labels";
 import { formatDay } from "./dates";
 import { FieldValue } from "./FieldValue";
@@ -207,6 +215,133 @@ export const newsFields: ContentField<NewsContent>[] = [
   { key: "important", label: "重要", text: ({ important }) => (important ? "はい" : "いいえ") },
   imagesField,
 ];
+
+function photoField<Key extends "bannerImageId" | "personPhotoId">(
+  key: Key,
+  label: string,
+): ContentField<Record<Key, string>> {
+  return {
+    key,
+    label,
+    className: "flex",
+    items: (content) =>
+      content[key]
+        ? [
+            {
+              key: content[key],
+              node: <Photo id={content[key]} alt={label} className="aspect-4/3 w-24" />,
+            },
+          ]
+        : [],
+  };
+}
+
+export const sponsorFields: ContentField<SponsorContent>[] = [
+  { key: "name", label: "企業名", text: ({ name }) => name },
+  statusField,
+  { key: "nameEn", label: "英語の企業名", text: ({ nameEn }) => nameEn },
+  { key: "url", label: "企業サイト", text: ({ url }) => url },
+  { key: "business", label: "事業内容", text: ({ business }) => business },
+  photoField("bannerImageId", "バナー"),
+  { key: "personName", label: "話し手の名前", text: ({ personName }) => personName },
+  { key: "personRole", label: "話し手の肩書き", text: ({ personRole }) => personRole },
+  photoField("personPhotoId", "話し手の写真"),
+  { key: "catch", label: "見出しの一言", text: (content) => content.catch },
+  { key: "origin", label: "原体験", text: ({ origin }) => origin },
+  { key: "businessIntro", label: "事業紹介", text: ({ businessIntro }) => businessIntro },
+  { key: "belief", label: "大切にしていること", text: ({ belief }) => belief },
+  { key: "toStudents", label: "学生への一言", text: ({ toStudents }) => toStudents },
+];
+
+export function useKaraokeFields(): ContentField<KaraokeContent>[] {
+  const canList = !!useSession().data?.canManageOrganizations;
+  const organizations = useQuery(
+    OrganizationService.method.listOrganizations,
+    {},
+    { enabled: canList },
+  ).data?.items;
+  const organizationName = (id: string) => {
+    if (!organizations) return "";
+    const found = organizations.find(({ organization }) => organization?.id === id);
+    return found?.organization?.name ?? "削除された団体";
+  };
+  return [
+    { key: "title", label: "名前", text: ({ title }) => title },
+    descriptionField,
+    {
+      key: "organizationId",
+      label: "主催",
+      text: ({ organizationId }) => organizationName(organizationId),
+    },
+    useLocationField(),
+    { key: "date", label: "日付", text: ({ date }) => formatDay(date) },
+    { key: "startsAt", label: "開始", text: ({ startsAt }) => startsAt },
+    { key: "endsAt", label: "終了", text: ({ endsAt }) => endsAt },
+    {
+      key: "changeoverSeconds",
+      label: "交代時間",
+      text: ({ changeoverSeconds }) => formatDuration(changeoverSeconds),
+    },
+    {
+      key: "entries",
+      label: "進行",
+      className: "flex flex-col gap-1",
+      items: ({ startsAt, changeoverSeconds, entries }) => {
+        const times = schedule(
+          entries.map(({ durationSeconds, song }) => ({
+            seconds: durationSeconds,
+            isBreak: !song,
+          })),
+          changeoverSeconds,
+        );
+        return entries.map(({ durationSeconds, song }, index) => ({
+          // 前の曲の長さを変えただけで後ろの全部に色が付かないように、時刻は比べない。
+          key: JSON.stringify([durationSeconds, song?.title, song?.artist, song?.singers]),
+          node: (
+            <span className="flex gap-3 @max-md:flex-col @max-md:gap-0">
+              <span className="shrink-0 tabular-nums">
+                {addSeconds(startsAt, times[index]?.start ?? 0)}
+              </span>
+              <span className="min-w-0 wrap-anywhere">
+                {song ? `${song.title}（${song.artist}）` : "休憩"}{" "}
+                {formatDuration(durationSeconds)}
+                {song && (
+                  <span className="block text-sm text-muted-foreground">
+                    {song.singers.join("、")}
+                  </span>
+                )}
+              </span>
+            </span>
+          ),
+        }));
+      },
+    },
+  ];
+}
+
+export function useBusFields(): ContentField<BusContent>[] {
+  const dayName = useDayName();
+  const direction = (key: "outbound" | "inbound", label: string): ContentField<BusContent> => ({
+    key,
+    label,
+    className: "flex flex-col gap-1 tabular-nums",
+    items: (content) => {
+      const { stops, trips } = content[key] ?? ({ stops: [], trips: [] } as Partial<BusDirection>);
+      return [
+        ...(stops?.length ? [{ key: JSON.stringify(stops), node: stops.join(" → ") }] : []),
+        ...(trips ?? []).map(({ festivalDayId, times }) => ({
+          key: JSON.stringify([festivalDayId, times]),
+          node: `${dayName(festivalDayId)} ${times.join(" → ")}`,
+        })),
+      ];
+    },
+  });
+  return [
+    { key: "name", label: "路線名", text: ({ name }) => name },
+    direction("outbound", "往路"),
+    direction("inbound", "復路"),
+  ];
+}
 
 /** 編集できないときの見せ方 */
 export function ContentView<Content>(props: { fields: ContentField<Content>[]; content: Content }) {

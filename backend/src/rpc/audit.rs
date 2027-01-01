@@ -8,8 +8,9 @@ use crate::{
     access::{Access, Principal},
     change::Change,
     entity::{
-        BoothContent, Entity, EventContent, FestivalContent, FestivalDayContent, LocationContent,
-        NewsContent, OrganizationContent, optional,
+        BoothContent, BusContent, Entity, EventContent, FestivalContent, FestivalDayContent,
+        KaraokeContent, LocationContent, NewsContent, OrganizationContent, SponsorContent,
+        optional,
     },
     error::AppError,
     model::{AuditAction, AuditLog, EntityType},
@@ -107,6 +108,9 @@ impl AuditService for Audit {
             EntityType::Event => target::<EventContent>(&mut change, &log, rights).await?,
             EntityType::News => target::<NewsContent>(&mut change, &log, rights).await?,
             EntityType::Festival => target::<FestivalContent>(&mut change, &log, rights).await?,
+            EntityType::Sponsor => target::<SponsorContent>(&mut change, &log, rights).await?,
+            EntityType::Karaoke => target::<KaraokeContent>(&mut change, &log, rights).await?,
+            EntityType::Bus => target::<BusContent>(&mut change, &log, rights).await?,
             EntityType::Sync => Target::default(),
         };
         drop(change);
@@ -161,6 +165,17 @@ impl AuditService for Audit {
                     .restore::<FestivalContent>(&log, version, limited)
                     .await
             }
+            EntityType::Sponsor => {
+                change
+                    .restore::<SponsorContent>(&log, version, limited)
+                    .await
+            }
+            EntityType::Karaoke => {
+                change
+                    .restore::<KaraokeContent>(&log, version, limited)
+                    .await
+            }
+            EntityType::Bus => change.restore::<BusContent>(&log, version, limited).await,
             EntityType::Sync => Err(AppError::NotFound),
         }?;
         change.commit().await?;
@@ -178,6 +193,9 @@ impl Audit {
             EntityType::Festival
             | EntityType::FestivalDay
             | EntityType::Location
+            | EntityType::Sponsor
+            | EntityType::Karaoke
+            | EntityType::Bus
             | EntityType::Sync => return Ok(false),
         };
         // 団体が戻せるのは自分のデータだけなので、対象の持ち主は自分の団体になる。
@@ -241,6 +259,9 @@ fn read_content(entity_type: EntityType, json: Value) -> Result<pb::Content, App
         EntityType::Booth => parse::<BoothContent>(json)?,
         EntityType::Event => parse::<EventContent>(json)?,
         EntityType::News => parse::<NewsContent>(json)?,
+        EntityType::Sponsor => parse::<SponsorContent>(json)?,
+        EntityType::Karaoke => parse::<KaraokeContent>(json)?,
+        EntityType::Bus => parse::<BusContent>(json)?,
         EntityType::Sync => {
             let settings: SyncSettingsContent =
                 serde_json::from_value(json).map_err(anyhow::Error::from)?;
@@ -300,6 +321,24 @@ impl From<&NewsContent> for Kind {
     }
 }
 
+impl From<&SponsorContent> for Kind {
+    fn from(content: &SponsorContent) -> Self {
+        Self::Sponsor(Box::new(content.into()))
+    }
+}
+
+impl From<&KaraokeContent> for Kind {
+    fn from(content: &KaraokeContent) -> Self {
+        Self::Karaoke(Box::new(content.into()))
+    }
+}
+
+impl From<&BusContent> for Kind {
+    fn from(content: &BusContent) -> Self {
+        Self::Bus(Box::new(content.into()))
+    }
+}
+
 fn parse_timestamp(
     field: &'static str,
     value: Option<PbTimestamp>,
@@ -321,6 +360,9 @@ fn entity_type(value: pb::EntityType) -> Option<EntityType> {
         pb::EntityType::Sync => Some(EntityType::Sync),
         pb::EntityType::Event => Some(EntityType::Event),
         pb::EntityType::News => Some(EntityType::News),
+        pb::EntityType::Sponsor => Some(EntityType::Sponsor),
+        pb::EntityType::Karaoke => Some(EntityType::Karaoke),
+        pb::EntityType::Bus => Some(EntityType::Bus),
     }
 }
 
@@ -347,6 +389,9 @@ impl From<&AuditLog> for pb::AuditLog {
             EntityType::Sync => pb::EntityType::Sync,
             EntityType::Event => pb::EntityType::Event,
             EntityType::News => pb::EntityType::News,
+            EntityType::Sponsor => pb::EntityType::Sponsor,
+            EntityType::Karaoke => pb::EntityType::Karaoke,
+            EntityType::Bus => pb::EntityType::Bus,
         };
         Self {
             id: log.id.to_string(),

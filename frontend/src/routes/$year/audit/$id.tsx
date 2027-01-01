@@ -26,9 +26,12 @@ import {
   locationFields,
   newsFields,
   organizationFields,
+  sponsorFields,
   syncSettingsFields,
   useBoothFields,
+  useBusFields,
   useEventFields,
+  useKaraokeFields,
 } from "@/content/fields";
 import { changedFields } from "@/content/merge";
 import {
@@ -39,12 +42,15 @@ import {
   type GetAuditLogResponse,
 } from "@/gen/denpafest/admin/v1/audit_pb";
 import { BoothContentSchema } from "@/gen/denpafest/admin/v1/booth_pb";
+import { BusContentSchema } from "@/gen/denpafest/admin/v1/bus_pb";
 import { EventContentSchema } from "@/gen/denpafest/admin/v1/event_pb";
 import { FestivalDayContentSchema } from "@/gen/denpafest/admin/v1/festival_day_pb";
 import { FestivalContentSchema } from "@/gen/denpafest/admin/v1/festival_pb";
+import { KaraokeContentSchema } from "@/gen/denpafest/admin/v1/karaoke_pb";
 import { LocationContentSchema } from "@/gen/denpafest/admin/v1/location_pb";
 import { NewsContentSchema } from "@/gen/denpafest/admin/v1/news_pb";
 import { OrganizationContentSchema } from "@/gen/denpafest/admin/v1/organization_pb";
+import { SponsorContentSchema } from "@/gen/denpafest/admin/v1/sponsor_pb";
 import { SyncSettingsSchema } from "@/gen/denpafest/admin/v1/sync_pb";
 
 export const Route = createFileRoute("/$year/audit/$id")({ component: AuditLogDetail });
@@ -102,6 +108,8 @@ type ChangesProps = {
 function Changes(props: ChangesProps) {
   const boothFields = useBoothFields();
   const eventFields = useEventFields();
+  const karaokeFields = useKaraokeFields();
+  const busFields = useBusFields();
   const [before, after] = [props.before?.kind, props.after?.kind];
   const pick = <Case extends NonNullable<Content["kind"]["case"]>>(name: Case) => {
     type Value = Extract<Content["kind"], { case: Case }>["value"];
@@ -118,6 +126,12 @@ function Changes(props: ChangesProps) {
       return <Diff schema={EventContentSchema} fields={eventFields} {...pick("event")} />;
     case "news":
       return <Diff schema={NewsContentSchema} fields={newsFields} {...pick("news")} />;
+    case "sponsor":
+      return <Diff schema={SponsorContentSchema} fields={sponsorFields} {...pick("sponsor")} />;
+    case "karaoke":
+      return <Diff schema={KaraokeContentSchema} fields={karaokeFields} {...pick("karaoke")} />;
+    case "bus":
+      return <Diff schema={BusContentSchema} fields={busFields} {...pick("bus")} />;
     case "organization":
       return (
         <Diff

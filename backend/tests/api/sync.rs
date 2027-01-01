@@ -50,7 +50,7 @@ async fn publications(client: &Client) -> Vec<Value> {
 }
 
 /// 公開中の年度、公開にした出展、同期先がそろった状態
-async fn ready() -> (Setup, Storage, Publisher) {
+pub async fn ready() -> (Setup, Storage, Publisher) {
     let s = setup().await;
     let storage = Storage::start().await;
     publish_festival(&s.admin, 0).await.ok();

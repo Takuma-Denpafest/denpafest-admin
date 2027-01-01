@@ -16,11 +16,11 @@ use toasty::Db;
 use uuid::Uuid;
 
 use crate::{
-    entity::FestivalDayContent,
+    entity::{BusContent, BusDirectionContent, FestivalDayContent, KaraokeContent},
     error::AppError,
     model::{
-        Booth, Event, Festival, FestivalDay, FestivalStatus, Image, Location, News,
-        OrganizationType, PublishStatus,
+        Booth, BusRoute, Event, Festival, FestivalDay, FestivalStatus, Image, Karaoke, Location,
+        News, OrganizationType, PublishStatus, Sponsor,
     },
 };
 
@@ -47,6 +47,9 @@ pub struct Snapshot {
     booths: Vec<Booth>,
     events: Vec<Event>,
     news: Vec<News>,
+    karaoke: Option<Karaoke>,
+    bus: Option<BusRoute>,
+    sponsors: Vec<Sponsor>,
 }
 
 impl Snapshot {
@@ -95,6 +98,22 @@ impl Snapshot {
             .order_by(News::fields().created_at().desc())
             .exec(&mut tx)
             .await?;
+        let karaoke = Karaoke::filter_by_id(festival.id)
+            .include(Karaoke::fields().organization())
+            .include(Karaoke::fields().entries())
+            .first()
+            .exec(&mut tx)
+            .await?;
+        let bus = BusRoute::filter_by_id(festival.id)
+            .include(BusRoute::fields().trips().festival_day())
+            .first()
+            .exec(&mut tx)
+            .await?;
+        let sponsors = Sponsor::filter_by_festival_id(festival.id)
+            .filter(Sponsor::fields().status().eq(PublishStatus::Published))
+            .order_by(Sponsor::fields().position().asc())
+            .exec(&mut tx)
+            .await?;
         tx.commit().await?;
         Ok(Some(Self {
             festival,
@@ -103,6 +122,9 @@ impl Snapshot {
             booths,
             events,
             news,
+            karaoke,
+            bus,
+            sponsors,
         }))
     }
 
@@ -138,6 +160,9 @@ impl Snapshot {
         let booths: Vec<_> = self.booths.iter().map(booth).collect();
         let events: Vec<_> = self.events.iter().map(event).collect();
         let news: Vec<_> = self.news.iter().map(news).collect();
+        let sponsors: Vec<_> = self.sponsors.iter().map(sponsor).collect();
+        let (karaoke, entries) = self.karaoke.as_ref().map(karaoke).unzip();
+        let route = self.bus.as_ref().map(|route| self.route(route));
         json!({
             "festival": {
                 "schema_version": SCHEMA_VERSION,
@@ -154,10 +179,33 @@ impl Snapshot {
             "booths": { "schema_version": SCHEMA_VERSION, "booths": booths },
             "events": { "schema_version": SCHEMA_VERSION, "events": events },
             "news": { "schema_version": SCHEMA_VERSION, "news": news },
-            // 以下は、管理アプリで扱えるようになるまで空のまま出力する。
-            "karaoke": { "schema_version": SCHEMA_VERSION, "event": null, "entries": [] },
-            "bus": { "schema_version": SCHEMA_VERSION, "route": null },
-            "sponsors": { "schema_version": SCHEMA_VERSION, "sponsors": [] },
+            "karaoke": {
+                "schema_version": SCHEMA_VERSION,
+                "event": karaoke,
+                "entries": entries.unwrap_or_default(),
+            },
+            "bus": { "schema_version": SCHEMA_VERSION, "route": route },
+            "sponsors": { "schema_version": SCHEMA_VERSION, "sponsors": sponsors },
+        })
+    }
+
+    fn route(&self, route: &BusRoute) -> Value {
+        let content = BusContent::from(route);
+        let direction = |direction: &BusDirectionContent| {
+            let trips = direction.trips.iter().filter_map(|trip| {
+                let day = self
+                    .days
+                    .iter()
+                    .find(|day| day.id == trip.festival_day_id)?;
+                let times = trip.times.iter().map(|time| date_time(day.date, *time));
+                Some(json!({ "times": times.collect::<Vec<_>>() }))
+            });
+            json!({ "stops": direction.stops, "trips": trips.collect::<Vec<_>>() })
+        };
+        json!({
+            "name": content.name,
+            "outbound": direction(&content.outbound),
+            "inbound": direction(&content.inbound),
         })
     }
 }
@@ -237,6 +285,71 @@ fn news(news: &News) -> Value {
         "created_at": timestamp(news.created_at),
         "updated_at": timestamp(news.updated_at),
     })
+}
+
+/// 大会そのものの情報と、進行
+fn karaoke(karaoke: &Karaoke) -> (Value, Vec<Value>) {
+    let organization = karaoke.organization.get();
+    let content = KaraokeContent::from(karaoke);
+    let date = content.date;
+    let event = json!({
+        "id": karaoke.id,
+        "title": karaoke.title,
+        "org_name": organization.name,
+        "org_type": org_type(organization.org_type),
+        "description": karaoke.description,
+        "images": [],
+        "location_id": karaoke.location_id,
+        "sessions": sessions([(date, karaoke.starts_at, karaoke.ends_at)].into_iter()),
+    });
+    let entries = content.schedule().zip(&content.entries);
+    let entries = entries.map(|((starts_at, ends_at), entry)| {
+        let (starts_at, ends_at) = (date_time(date, starts_at), date_time(date, ends_at));
+        match &entry.song {
+            Some(song) => json!({
+                "type": "song",
+                "starts_at": starts_at,
+                "ends_at": ends_at,
+                "title": song.title,
+                "artist": song.artist,
+                "singers": song.singers,
+            }),
+            None => json!({ "type": "break", "starts_at": starts_at, "ends_at": ends_at }),
+        }
+    });
+    (event, entries.collect())
+}
+
+fn sponsor(sponsor: &Sponsor) -> Value {
+    let message = json!({
+        "person": {
+            "name": sponsor.person_name,
+            "role": sponsor.person_role,
+            "photo": sponsor.person_photo_id.map(Image::key),
+        },
+        "catch": sponsor.catch,
+        "origin": sponsor.origin,
+        "business_intro": sponsor.business_intro,
+        "belief": sponsor.belief,
+        "to_students": sponsor.to_students,
+    });
+    json!({
+        "id": sponsor.id,
+        "name": sponsor.name,
+        "name_en": sponsor.name_en,
+        "url": sponsor.url,
+        "banner": sponsor.banner_image_id.map(Image::key),
+        "business": sponsor.business,
+        "message": Some(message).filter(has_value),
+    })
+}
+
+/// 何か1つでも値があるか
+fn has_value(value: &Value) -> bool {
+    match value {
+        Value::Object(fields) => fields.values().any(has_value),
+        value => !value.is_null(),
+    }
 }
 
 /// 早い順に並べる。
@@ -324,18 +437,36 @@ impl Checker {
             .iter()
             .map(|location| &location["id"])
             .collect();
-        for name in ["booths", "events"] {
-            for (i, item) in items(documents, name).iter().enumerate() {
-                let location = &item["location_id"];
-                if !location.is_null() && !ids.contains(location) {
-                    problems.push(format!("{name}/{name}/{i}/location_id"));
-                }
-                let sessions = item["sessions"].as_array().into_iter().flatten();
-                for (j, session) in sessions.enumerate() {
-                    // どちらも同じ書式なので、文字のまま比べられる。
-                    if session["starts_at"].as_str() >= session["ends_at"].as_str() {
-                        problems.push(format!("{name}/{name}/{i}/sessions/{j}/ends_at"));
-                    }
+        let mut with_sessions: Vec<_> = ["booths", "events"]
+            .into_iter()
+            .flat_map(|name| {
+                let items = items(documents, name).iter().enumerate();
+                items.map(move |(i, item)| (format!("{name}/{name}/{i}"), item))
+            })
+            .collect();
+        with_sessions
+            .extend(only(documents, "karaoke").map(|event| ("karaoke/event".to_owned(), event)));
+        for (path, item) in with_sessions {
+            let location = &item["location_id"];
+            if !location.is_null() && !ids.contains(location) {
+                problems.push(format!("{path}/location_id"));
+            }
+            problems.extend(reversed(&item["sessions"], &format!("{path}/sessions")));
+        }
+        problems.extend(reversed(
+            &documents["karaoke"]["entries"],
+            "karaoke/entries",
+        ));
+        for direction in ["outbound", "inbound"] {
+            let route = &documents["bus"]["route"][direction];
+            let stops = list(&route["stops"]).len();
+            for (i, trip) in list(&route["trips"]).iter().enumerate() {
+                let times = list(&trip["times"]);
+                let path = format!("bus/route/{direction}/trips/{i}/times");
+                if times.len() != stops {
+                    problems.push(path);
+                } else if !times.is_sorted_by_key(|time| time.as_str()) {
+                    problems.push(format!("{path}/order"));
                 }
             }
         }
@@ -343,9 +474,34 @@ impl Checker {
     }
 }
 
+/// 終わりが始まりより後になっていない行の場所
+fn reversed(sessions: &Value, path: &str) -> Vec<String> {
+    list(sessions)
+        .iter()
+        .enumerate()
+        // どちらも同じ書式なので、文字のまま比べられる。
+        .filter(|(_, session)| session["starts_at"].as_str() >= session["ends_at"].as_str())
+        .map(|(i, _)| format!("{path}/{i}/ends_at"))
+        .collect()
+}
+
+fn list(value: &Value) -> &[Value] {
+    value.as_array().map_or(&[], Vec::as_slice)
+}
+
+/// 一覧を持たない種類の中身。公開するものがなければ空
+pub fn only<'a>(documents: &'a Value, name: &str) -> Option<&'a Value> {
+    let field = match name {
+        "karaoke" => "event",
+        "bus" => "route",
+        _ => return None,
+    };
+    Some(&documents[name][field]).filter(|value| !value.is_null())
+}
+
 /// 公開JSONの一覧の中身。一覧を持たない種類なら空
 pub fn items<'a>(documents: &'a Value, name: &str) -> &'a [Value] {
-    documents[name][name].as_array().map_or(&[], Vec::as_slice)
+    list(&documents[name][name])
 }
 
 /// 公開JSONが使っている写真のキー
@@ -356,7 +512,7 @@ pub fn image_keys(documents: &Value) -> BTreeSet<String> {
             Value::Object(fields) => {
                 for (name, value) in fields {
                     match (name.as_str(), value) {
-                        ("image" | "banner", Value::String(key)) => {
+                        ("image" | "banner" | "photo", Value::String(key)) => {
                             keys.insert(key.clone());
                         }
                         ("images", Value::Array(images)) => {
@@ -428,6 +584,11 @@ pub fn differences(before: Option<&Value>, after: &Value) -> Vec<Difference> {
         // 企画の順番は日程から決まるので、日程の変更として見せる。
         if document != "events" && !order(old, new).eq(order(new, old)) {
             found.push((ChangeKind::Reordered, Vec::new()));
+        }
+        match (only(before, document), only(after, document)) {
+            (None, Some(_)) => found.push((ChangeKind::Added, Vec::new())),
+            (Some(_), None) => found.push((ChangeKind::Removed, Vec::new())),
+            _ => {}
         }
         // 空の一覧などを初めて出力するだけなら、変更として見せない。
         if found.is_empty() && (document == "festival" || !before[document].is_null()) {

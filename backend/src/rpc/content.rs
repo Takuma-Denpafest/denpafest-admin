@@ -6,9 +6,10 @@ use uuid::Uuid;
 use super::parse_id;
 use crate::{
     entity::{
-        BoothContent, EventContent, FestivalContent, FestivalDayContent, LocationContent,
-        MenuItemContent, NewsContent, OrganizationContent, SessionContent, TimetableItemContent,
-        optional,
+        BoothContent, BusContent, BusDirectionContent, BusTripContent, EventContent,
+        FestivalContent, FestivalDayContent, KaraokeContent, KaraokeEntryContent,
+        KaraokeSongContent, LocationContent, MenuItemContent, NewsContent, OrganizationContent,
+        SessionContent, SponsorContent, TimetableItemContent, optional,
     },
     error::AppError,
     model::{OrganizationType, PublishStatus},
@@ -27,6 +28,14 @@ fn parse_time(field: String, value: &str) -> Result<Time, AppError> {
     Time::strptime("%H:%M", value).map_err(|_| AppError::invalid(field, ErrorReason::InvalidValue))
 }
 
+fn parse_date(value: &str) -> Result<Date, AppError> {
+    if value.is_empty() {
+        return Err(AppError::invalid("date", ErrorReason::Required));
+    }
+    Date::strptime("%Y-%m-%d", value)
+        .map_err(|_| AppError::invalid("date", ErrorReason::InvalidValue))
+}
+
 fn format_time(time: Time) -> String {
     time.strftime("%H:%M").to_string()
 }
@@ -41,14 +50,8 @@ pub fn festival_day(
     content: Option<pb::FestivalDayContent>,
 ) -> Result<FestivalDayContent, AppError> {
     let content = required(content)?;
-    let date = if content.date.is_empty() {
-        return Err(AppError::invalid("date", ErrorReason::Required));
-    } else {
-        Date::strptime("%Y-%m-%d", &content.date)
-            .map_err(|_| AppError::invalid("date", ErrorReason::InvalidValue))?
-    };
     Ok(FestivalDayContent {
-        date,
+        date: parse_date(&content.date)?,
         opens_at: parse_time("opens_at".to_owned(), &content.opens_at)?,
         closes_at: parse_time("closes_at".to_owned(), &content.closes_at)?,
         timetable: timetable(&content.timetable)?,
@@ -134,10 +137,8 @@ fn publish_status(value: Option<pb::PublishStatus>) -> Result<PublishStatus, App
     }
 }
 
-fn location_id(value: &str) -> Result<Option<Uuid>, AppError> {
-    optional(value)
-        .map(|id| parse_id("location_id", &id))
-        .transpose()
+fn optional_id(field: &'static str, value: &str) -> Result<Option<Uuid>, AppError> {
+    optional(value).map(|id| parse_id(field, &id)).transpose()
 }
 
 fn images(ids: &[String]) -> Result<Vec<Uuid>, AppError> {
@@ -166,16 +167,14 @@ pub fn booth(content: Option<pb::BoothContent>) -> Result<BoothContent, AppError
             name: item.name.trim().to_owned(),
             price: item.price,
             description: optional(&item.description),
-            image: optional(&item.image_id)
-                .map(|id| parse_id("menu", &id))
-                .transpose()?,
+            image: optional_id("menu", &item.image_id)?,
         });
     }
     Ok(BoothContent {
         organization_id: parse_id("organization_id", &content.organization_id)?,
         name: content.name.trim().to_owned(),
         description: optional(&content.description),
-        location_id: location_id(&content.location_id)?,
+        location_id: optional_id("location_id", &content.location_id)?,
         status: publish_status(content.status.as_known())?,
         sessions: sessions(&content.sessions)?,
         menu,
@@ -189,7 +188,7 @@ pub fn event(content: Option<pb::EventContent>) -> Result<EventContent, AppError
         organization_id: parse_id("organization_id", &content.organization_id)?,
         title: content.title.trim().to_owned(),
         description: optional(&content.description),
-        location_id: location_id(&content.location_id)?,
+        location_id: optional_id("location_id", &content.location_id)?,
         status: publish_status(content.status.as_known())?,
         sessions: sessions(&content.sessions)?,
         images: images(&content.image_ids)?,
@@ -205,6 +204,89 @@ pub fn news(content: Option<pb::NewsContent>) -> Result<NewsContent, AppError> {
         important: content.important,
         status: publish_status(content.status.as_known())?,
         images: images(&content.image_ids)?,
+    })
+}
+
+pub fn sponsor(content: Option<pb::SponsorContent>) -> Result<SponsorContent, AppError> {
+    let content = required(content)?;
+    Ok(SponsorContent {
+        name: content.name.trim().to_owned(),
+        name_en: optional(&content.name_en),
+        url: optional(&content.url),
+        business: optional(&content.business),
+        banner: optional_id("banner_image_id", &content.banner_image_id)?,
+        person_name: optional(&content.person_name),
+        person_role: optional(&content.person_role),
+        person_photo: optional_id("person_photo_id", &content.person_photo_id)?,
+        catch: optional(&content.catch),
+        origin: optional(&content.origin),
+        business_intro: optional(&content.business_intro),
+        belief: optional(&content.belief),
+        to_students: optional(&content.to_students),
+        status: publish_status(content.status.as_known())?,
+    })
+}
+
+pub fn karaoke(content: Option<pb::KaraokeContent>) -> Result<KaraokeContent, AppError> {
+    let content = required(content)?;
+    let entries = content
+        .entries
+        .into_iter()
+        .map(|entry| KaraokeEntryContent {
+            duration_seconds: entry.duration_seconds,
+            song: entry.song.into_option().map(|song| KaraokeSongContent {
+                title: song.title.trim().to_owned(),
+                artist: song.artist.trim().to_owned(),
+                singers: song
+                    .singers
+                    .iter()
+                    .filter_map(|name| optional(name))
+                    .collect(),
+            }),
+        })
+        .collect();
+    Ok(KaraokeContent {
+        title: content.title.trim().to_owned(),
+        description: optional(&content.description),
+        organization_id: parse_id("organization_id", &content.organization_id)?,
+        location_id: optional_id("location_id", &content.location_id)?,
+        date: parse_date(&content.date)?,
+        starts_at: parse_time("starts_at".to_owned(), &content.starts_at)?,
+        ends_at: parse_time("ends_at".to_owned(), &content.ends_at)?,
+        changeover_seconds: content.changeover_seconds,
+        entries,
+    })
+}
+
+pub fn bus(content: Option<pb::BusContent>) -> Result<BusContent, AppError> {
+    let content = required(content)?;
+    Ok(BusContent {
+        name: content.name.trim().to_owned(),
+        outbound: bus_direction("outbound", &content.outbound)?,
+        inbound: bus_direction("inbound", &content.inbound)?,
+    })
+}
+
+fn bus_direction(
+    name: &'static str,
+    direction: &pb::BusDirection,
+) -> Result<BusDirectionContent, AppError> {
+    let trips = direction.trips.iter().enumerate().map(|(i, trip)| {
+        let times = trip.times.iter().enumerate();
+        Ok(BusTripContent {
+            festival_day_id: parse_id(name, &trip.festival_day_id)?,
+            times: times
+                .map(|(j, time)| parse_time(format!("{name}.trips.{i}.times.{j}"), time))
+                .collect::<Result<_, AppError>>()?,
+        })
+    });
+    Ok(BusDirectionContent {
+        stops: direction
+            .stops
+            .iter()
+            .map(|stop| stop.trim().to_owned())
+            .collect(),
+        trips: trips.collect::<Result<_, AppError>>()?,
     })
 }
 
@@ -369,6 +451,91 @@ impl From<&NewsContent> for pb::NewsContent {
             important: content.important,
             status: pb::PublishStatus::from(content.status).into(),
             image_ids: ids(&content.images),
+            ..Default::default()
+        }
+    }
+}
+
+impl From<&SponsorContent> for pb::SponsorContent {
+    fn from(content: &SponsorContent) -> Self {
+        let text = |text: &Option<String>| text.clone().unwrap_or_default();
+        Self {
+            name: content.name.clone(),
+            name_en: text(&content.name_en),
+            url: text(&content.url),
+            business: text(&content.business),
+            banner_image_id: id(content.banner),
+            person_name: text(&content.person_name),
+            person_role: text(&content.person_role),
+            person_photo_id: id(content.person_photo),
+            catch: text(&content.catch),
+            origin: text(&content.origin),
+            business_intro: text(&content.business_intro),
+            belief: text(&content.belief),
+            to_students: text(&content.to_students),
+            status: pb::PublishStatus::from(content.status).into(),
+            ..Default::default()
+        }
+    }
+}
+
+impl From<&KaraokeContent> for pb::KaraokeContent {
+    fn from(content: &KaraokeContent) -> Self {
+        Self {
+            title: content.title.clone(),
+            description: content.description.clone().unwrap_or_default(),
+            organization_id: content.organization_id.to_string(),
+            location_id: id(content.location_id),
+            date: content.date.to_string(),
+            starts_at: format_time(content.starts_at),
+            ends_at: format_time(content.ends_at),
+            changeover_seconds: content.changeover_seconds,
+            entries: content.entries.iter().map(Into::into).collect(),
+            ..Default::default()
+        }
+    }
+}
+
+impl From<&KaraokeEntryContent> for pb::KaraokeEntry {
+    fn from(entry: &KaraokeEntryContent) -> Self {
+        let song = entry.song.as_ref().map(|song| pb::KaraokeSong {
+            title: song.title.clone(),
+            artist: song.artist.clone(),
+            singers: song.singers.clone(),
+            ..Default::default()
+        });
+        Self {
+            duration_seconds: entry.duration_seconds,
+            song: song.into(),
+            ..Default::default()
+        }
+    }
+}
+
+impl From<&BusContent> for pb::BusContent {
+    fn from(content: &BusContent) -> Self {
+        Self {
+            name: content.name.clone(),
+            outbound: Some((&content.outbound).into()).into(),
+            inbound: Some((&content.inbound).into()).into(),
+            ..Default::default()
+        }
+    }
+}
+
+impl From<&BusDirectionContent> for pb::BusDirection {
+    fn from(direction: &BusDirectionContent) -> Self {
+        Self {
+            stops: direction.stops.clone(),
+            trips: direction
+                .trips
+                .iter()
+                .map(|trip| pb::BusTrip {
+                    festival_day_id: trip.festival_day_id.to_string(),
+                    times: trip.times.iter().copied().map(format_time).collect(),
+                    ..Default::default()
+                })
+                .collect(),
             ..Default::default()
         }
     }

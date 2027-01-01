@@ -1,6 +1,7 @@
-import { ArrowDownIcon, ArrowUpIcon, GripVerticalIcon } from "lucide-react";
+import { GripVerticalIcon } from "lucide-react";
 import { useState } from "react";
 import { ErrorAlert } from "@/components/ErrorAlert";
+import { MoveButtons } from "@/components/MoveButtons";
 import { Button } from "@/components/ui/button";
 
 type Item = { id: string; name: string; note?: string };
@@ -58,24 +59,12 @@ export function Reorder({ items, pending, error, onSave, onCancel }: Props) {
               {name}
             </span>
             <span className="truncate text-sm text-muted-foreground max-sm:hidden">{note}</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`${name}を上へ`}
-              disabled={index === 0}
-              onClick={() => move(id, index - 1)}
-            >
-              <ArrowUpIcon />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`${name}を下へ`}
-              disabled={index === order.length - 1}
-              onClick={() => move(id, index + 1)}
-            >
-              <ArrowDownIcon />
-            </Button>
+            <MoveButtons
+              name={name}
+              index={index}
+              count={order.length}
+              onMove={(to) => move(id, to)}
+            />
           </li>
         ))}
       </ol>

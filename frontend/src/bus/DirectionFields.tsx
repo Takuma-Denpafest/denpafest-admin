@@ -1,4 +1,5 @@
 import { useQuery } from "@connectrpc/connect-query";
+import { useState } from "react";
 import { v7 as uuidv7 } from "uuid";
 import type { ApiError } from "@/api/errors";
 import { FormSection } from "@/components/FormSection";
@@ -46,29 +47,29 @@ function Stops({ label, value: { stops }, onChange, errorOf }: PartProps) {
             <Row
               key={stop.key}
               title={`${index + 1}番目`}
-              actions={
-                <>
-                  <MoveButtons
-                    name={`${label}の${title}`}
-                    index={index}
-                    count={stops.length}
-                    onMove={(to) =>
-                      onChange({
-                        stops: stops.filter((other) => other !== stop).toSpliced(to, 0, stop),
-                      })
-                    }
-                  />
-                  <RowDelete
-                    label={`${label}の${title}を削除`}
-                    onClick={() => onChange({ stops: stops.filter((other) => other !== stop) })}
-                  />
-                </>
+              moves={
+                <MoveButtons
+                  name={`${label}の${title}`}
+                  index={index}
+                  count={stops.length}
+                  onMove={(to) =>
+                    onChange({
+                      stops: stops.filter((other) => other !== stop).toSpliced(to, 0, stop),
+                    })
+                  }
+                />
+              }
+              remove={
+                <RowDelete
+                  label={`${label}の${title}を削除`}
+                  onClick={() => onChange({ stops: stops.filter((other) => other !== stop) })}
+                />
               }
             >
-              <div className="w-full @2xl:w-80">
+              <div className="min-w-0 flex-1 @2xl:w-80 @2xl:flex-none">
                 <TextField
                   id={`stop-${stop.key}`}
-                  label="停留所の名前"
+                  label={title}
                   required
                   maxLength={100}
                   autoComplete="off"
@@ -98,7 +99,8 @@ function Stops({ label, value: { stops }, onChange, errorOf }: PartProps) {
   );
 }
 
-function Trips({ label, value: { stops, trips }, onChange, errorOf }: PartProps) {
+function Trips({ name, label, error, value: { stops, trips }, onChange, errorOf }: PartProps) {
+  const [added, setAdded] = useState("");
   const list = useQuery(FestivalDayService.method.listFestivalDays);
   const days = (list.data?.items ?? []).flatMap(({ id, content }) =>
     content ? [{ value: id, label: formatDay(content.date) }] : [],
@@ -121,7 +123,16 @@ function Trips({ label, value: { stops, trips }, onChange, errorOf }: PartProps)
                   key={trip.key}
                   nowrap
                   title={`${index + 1}便目`}
-                  actions={
+                  added={trip.key === added}
+                  invalid={error?.field?.startsWith(`${name}.trips.${index}.`)}
+                  summary={{
+                    main: days.find(({ value }) => value === trip.festivalDayId)?.label,
+                    tail: [stops.at(0), stops.at(-1)]
+                      .map((stop) => stop && trip.times[stop.key])
+                      .filter(Boolean)
+                      .join("〜"),
+                  }}
+                  remove={
                     <RowDelete
                       label={`${label}の${index + 1}便目を削除`}
                       onClick={() => onChange({ trips: trips.filter((other) => other !== trip) })}
@@ -167,18 +178,20 @@ function Trips({ label, value: { stops, trips }, onChange, errorOf }: PartProps)
           variant="outline"
           className="self-start"
           disabled={!firstDay || stops.length === 0}
-          onClick={() =>
+          onClick={() => {
+            const key = uuidv7();
+            setAdded(key);
             onChange({
               trips: [
                 ...trips,
                 {
-                  key: uuidv7(),
+                  key,
                   festivalDayId: trips.at(-1)?.festivalDayId ?? firstDay ?? "",
                   times: {},
                 },
               ],
-            })
-          }
+            });
+          }}
         >
           便を追加
         </Button>

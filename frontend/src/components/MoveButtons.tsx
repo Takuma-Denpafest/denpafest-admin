@@ -11,6 +11,7 @@ export function MoveButtons({ name, index, count, onMove }: Props) {
         type="button"
         variant="ghost"
         size="icon"
+        className="@max-2xl:size-10"
         aria-label={`${name}を上へ`}
         disabled={index === 0}
         onClick={() => onMove(index - 1)}
@@ -21,6 +22,7 @@ export function MoveButtons({ name, index, count, onMove }: Props) {
         type="button"
         variant="ghost"
         size="icon"
+        className="@max-2xl:size-10"
         aria-label={`${name}を下へ`}
         disabled={index === count - 1}
         onClick={() => onMove(index + 1)}

@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { v7 as uuidv7 } from "uuid";
 import type { ApiError } from "@/api/errors";
+import { ColorChip } from "@/components/ColorChip";
 import { Row, RowDelete, RowList } from "@/components/RowList";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
@@ -13,6 +15,7 @@ type Props = {
 
 /** 1日の流れ。保存すると早い順に並ぶ */
 export function TimetableRows({ rows, onChange, error }: Props) {
+  const [added, setAdded] = useState("");
   const update = (key: string, change: Partial<TimetableRow>) =>
     onChange(rows.map((row) => (row.key === key ? { ...row, ...change } : row)));
   // サーバーの誤りは、早い順に並べたときの番号で返る。
@@ -30,7 +33,18 @@ export function TimetableRows({ rows, onChange, error }: Props) {
               <Row
                 key={row.key}
                 title={`${index + 1}件目`}
-                actions={
+                added={row.key === added}
+                invalid={row.key === failedKey}
+                summary={{
+                  lead: (
+                    <span className="flex items-center gap-2">
+                      <ColorChip color={row.color} />
+                      {row.startsAt}
+                    </span>
+                  ),
+                  main: row.label,
+                }}
+                remove={
                   <RowDelete
                     label={`タイムテーブルの${index + 1}件目を削除`}
                     onClick={() => onChange(rows.filter((other) => other !== row))}
@@ -80,13 +94,15 @@ export function TimetableRows({ rows, onChange, error }: Props) {
         type="button"
         variant="outline"
         className="self-start"
-        onClick={() =>
+        onClick={() => {
+          const key = uuidv7();
+          setAdded(key);
           onChange([
             ...rows,
             // 続けて入れるときは、同じ色のことが多い。
-            { key: uuidv7(), startsAt: "", label: "", color: rows.at(-1)?.color ?? "#ffffff" },
-          ])
-        }
+            { key, startsAt: "", label: "", color: rows.at(-1)?.color ?? "#ffffff" },
+          ]);
+        }}
       >
         タイムテーブルに追加
       </Button>

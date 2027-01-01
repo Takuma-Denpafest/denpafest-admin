@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { useState } from "react";
 import { v7 as uuidv7 } from "uuid";
 import type { ApiError } from "@/api/errors";
 import { MoveButtons } from "@/components/MoveButtons";
@@ -18,13 +19,14 @@ type Props = {
 /** 曲と休憩の進行。時刻は、大会の開始から順に足して出す。 */
 export function EntryRows({ form, onChange, error }: Props) {
   const { entries: rows, startsAt, endsAt, changeover } = form;
+  const [added, setAdded] = useState("");
   const update = (key: string, change: Partial<EntryRow>) =>
     onChange(rows.map((row) => (row.key === key ? { ...row, ...change } : row)));
-  const add = (isBreak: boolean) =>
-    onChange([
-      ...rows,
-      { key: uuidv7(), isBreak, duration: "", title: "", artist: "", singers: "" },
-    ]);
+  const add = (isBreak: boolean) => {
+    const key = uuidv7();
+    setAdded(key);
+    onChange([...rows, { key, isBreak, duration: "", title: "", artist: "", singers: "" }]);
+  };
   const times = schedule(
     rows.map(({ duration, isBreak }) => ({ seconds: toSeconds(duration), isBreak })),
     toSeconds(changeover),
@@ -39,27 +41,35 @@ export function EntryRows({ form, onChange, error }: Props) {
           {rows.map((row, index) => {
             const errorOf = (field: string) =>
               error?.field === `entries.${index}.${field}` ? error.message : undefined;
+            const start = startsAt && addSeconds(startsAt, times[index]?.start ?? 0);
             const name = `進行の${index + 1}件目`;
             const line = { maxLength: 100, autoComplete: "off", disabled: row.isBreak };
             return (
               <Row
                 key={row.key}
                 title={`${index + 1}件目`}
-                actions={
-                  <>
-                    <MoveButtons
-                      name={name}
-                      index={index}
-                      count={rows.length}
-                      onMove={(to) =>
-                        onChange(rows.filter((other) => other !== row).toSpliced(to, 0, row))
-                      }
-                    />
-                    <RowDelete
-                      label={`${name}を削除`}
-                      onClick={() => onChange(rows.filter((other) => other !== row))}
-                    />
-                  </>
+                added={row.key === added}
+                invalid={error?.field?.startsWith(`entries.${index}.`)}
+                summary={{
+                  lead: start.slice(0, 5),
+                  main: row.isBreak ? "休憩" : row.title,
+                  tail: row.duration,
+                }}
+                moves={
+                  <MoveButtons
+                    name={name}
+                    index={index}
+                    count={rows.length}
+                    onMove={(to) =>
+                      onChange(rows.filter((other) => other !== row).toSpliced(to, 0, row))
+                    }
+                  />
+                }
+                remove={
+                  <RowDelete
+                    label={`${name}を削除`}
+                    onClick={() => onChange(rows.filter((other) => other !== row))}
+                  />
                 }
               >
                 <div className="w-full @2xl:w-22">
@@ -68,7 +78,7 @@ export function EntryRows({ form, onChange, error }: Props) {
                     label="開始"
                     disabled
                     className="tabular-nums"
-                    value={startsAt && addSeconds(startsAt, times[index]?.start ?? 0)}
+                    value={start}
                   />
                 </div>
                 <div className="w-full min-w-0 @2xl:w-auto @2xl:flex-1">

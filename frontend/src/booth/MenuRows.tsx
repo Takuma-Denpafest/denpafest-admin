@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { v7 as uuidv7 } from "uuid";
 import type { ApiError } from "@/api/errors";
 import { MoveButtons } from "@/components/MoveButtons";
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export function MenuRows({ organizationId, rows, onChange, error }: Props) {
+  const [added, setAdded] = useState("");
   const update = (key: string, change: Partial<MenuRow>) =>
     onChange((rows) => rows.map((row) => (row.key === key ? { ...row, ...change } : row)));
   const move = (row: MenuRow, to: number) =>
@@ -33,19 +35,22 @@ export function MenuRows({ organizationId, rows, onChange, error }: Props) {
               <Row
                 key={row.key}
                 title={`${index + 1}品目`}
-                actions={
-                  <>
-                    <MoveButtons
-                      name={name}
-                      index={index}
-                      count={rows.length}
-                      onMove={(to) => move(row, to)}
-                    />
-                    <RowDelete
-                      label={`${name}を削除`}
-                      onClick={() => onChange((rows) => rows.filter(({ key }) => key !== row.key))}
-                    />
-                  </>
+                added={row.key === added}
+                invalid={error?.field?.startsWith(`menu.${index}.`)}
+                summary={{ main: row.name, tail: row.price && `${row.price}円` }}
+                moves={
+                  <MoveButtons
+                    name={name}
+                    index={index}
+                    count={rows.length}
+                    onMove={(to) => move(row, to)}
+                  />
+                }
+                remove={
+                  <RowDelete
+                    label={`${name}を削除`}
+                    onClick={() => onChange((rows) => rows.filter(({ key }) => key !== row.key))}
+                  />
                 }
               >
                 <PhotoField
@@ -104,12 +109,11 @@ export function MenuRows({ organizationId, rows, onChange, error }: Props) {
         type="button"
         variant="outline"
         className="self-start"
-        onClick={() =>
-          onChange((rows) => [
-            ...rows,
-            { key: uuidv7(), name: "", price: "", description: "", imageId: "" },
-          ])
-        }
+        onClick={() => {
+          const key = uuidv7();
+          setAdded(key);
+          onChange((rows) => [...rows, { key, name: "", price: "", description: "", imageId: "" }]);
+        }}
       >
         メニューを追加
       </Button>

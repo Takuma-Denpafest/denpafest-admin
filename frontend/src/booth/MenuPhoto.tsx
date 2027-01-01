@@ -19,7 +19,7 @@ export function MenuPhoto({ organizationId, name, id, onChange, error }: Props) 
   const upload = useUpload(organizationId);
   const showUndo = useUndoToast();
   return (
-    <div className="flex w-28 flex-col gap-2">
+    <div className="flex w-full flex-col gap-2 @2xl:w-28">
       <span data-slot="field-label" className="text-sm leading-snug font-medium">
         写真（任意）
       </span>
@@ -28,8 +28,8 @@ export function MenuPhoto({ organizationId, name, id, onChange, error }: Props) 
           <RemovablePhoto
             id={id}
             alt={`${name}の写真`}
-            className="size-16"
-            buttonClassName="-top-2 -right-2"
+            className="aspect-4/3 w-60 max-w-full @2xl:size-16"
+            buttonClassName="@2xl:-top-2 @2xl:-right-2"
             onRemove={() => {
               onChange("");
               showUndo("写真を外しました", () => onChange(id));
@@ -37,10 +37,10 @@ export function MenuPhoto({ organizationId, name, id, onChange, error }: Props) 
           />
         ) : (
           <UploadButton
-            label={`${name}の写真を追加`}
-            iconOnly
+            label="写真を追加"
+            name={`${name}の写真を追加`}
             pending={upload.isPending}
-            className="size-16"
+            className="@2xl:size-16 @2xl:[&_span]:sr-only"
             onSelect={(files) => upload.mutate({ files, onUploaded: onChange })}
           />
         )}

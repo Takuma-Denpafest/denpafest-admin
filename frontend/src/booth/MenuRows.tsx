@@ -1,7 +1,7 @@
-import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { v7 as uuidv7 } from "uuid";
 import type { ApiError } from "@/api/errors";
-import { Row, RowList } from "@/components/RowList";
+import { Row, RowDelete, RowList } from "@/components/RowList";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
 import type { MenuRow } from "./form";
@@ -55,15 +55,10 @@ export function MenuRows({ organizationId, rows, onChange, error }: Props) {
                     >
                       <ArrowDownIcon />
                     </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`${name}を削除`}
+                    <RowDelete
+                      label={`${name}を削除`}
                       onClick={() => onChange((rows) => rows.filter(({ key }) => key !== row.key))}
-                    >
-                      <XIcon />
-                    </Button>
+                    />
                   </>
                 }
               >
@@ -74,8 +69,7 @@ export function MenuRows({ organizationId, rows, onChange, error }: Props) {
                   onChange={(imageId) => update(row.key, { imageId })}
                   error={errorOf("image_id")}
                 />
-                {/* 狭い幅では、写真と価格の欄（w-28）の右に並べる。 */}
-                <div className="w-[calc(100%-7.75rem)] @2xl:w-auto @2xl:min-w-36 @2xl:flex-2">
+                <div className="w-full @2xl:w-auto @2xl:min-w-36 @2xl:flex-2">
                   <TextField
                     id={`menu-name-${row.key}`}
                     label="名前"
@@ -87,7 +81,7 @@ export function MenuRows({ organizationId, rows, onChange, error }: Props) {
                     error={errorOf("name")}
                   />
                 </div>
-                <div className="w-28">
+                <div className="w-full @2xl:w-28">
                   <TextField
                     id={`menu-price-${row.key}`}
                     label="価格（円）"
@@ -96,13 +90,13 @@ export function MenuRows({ organizationId, rows, onChange, error }: Props) {
                     min={0}
                     max={1000000}
                     step={1}
-                    className="text-right tabular-nums"
+                    className="tabular-nums @2xl:text-right"
                     value={row.price}
                     onChange={(price) => update(row.key, { price })}
                     error={errorOf("price")}
                   />
                 </div>
-                <div className="w-[calc(100%-7.75rem)] @2xl:w-auto @2xl:min-w-36 @2xl:flex-3">
+                <div className="w-full @2xl:w-auto @2xl:min-w-36 @2xl:flex-3">
                   <TextField
                     id={`menu-description-${row.key}`}
                     label="説明（任意）"

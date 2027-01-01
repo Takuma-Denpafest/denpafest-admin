@@ -1,7 +1,6 @@
-import { XIcon } from "lucide-react";
 import { v7 as uuidv7 } from "uuid";
 import type { ApiError } from "@/api/errors";
-import { Row, RowList } from "@/components/RowList";
+import { Row, RowDelete, RowList } from "@/components/RowList";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
 import { sorted, type TimetableRow } from "./form";
@@ -32,18 +31,13 @@ export function TimetableRows({ rows, onChange, error }: Props) {
                 key={row.key}
                 title={`${index + 1}件目`}
                 actions={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`タイムテーブルの${index + 1}件目を削除`}
+                  <RowDelete
+                    label={`タイムテーブルの${index + 1}件目を削除`}
                     onClick={() => onChange(rows.filter((other) => other !== row))}
-                  >
-                    <XIcon />
-                  </Button>
+                  />
                 }
               >
-                <div className="min-w-0 flex-1 @2xl:w-32 @2xl:flex-none">
+                <div className="w-full @2xl:w-32">
                   <TextField
                     id={`time-${row.key}`}
                     label="時刻"
@@ -54,7 +48,7 @@ export function TimetableRows({ rows, onChange, error }: Props) {
                     error={errorOf("starts_at")}
                   />
                 </div>
-                <div className="w-full min-w-0 @max-2xl:order-1 @2xl:w-auto @2xl:flex-1">
+                <div className="w-full min-w-0 @2xl:w-auto @2xl:flex-1">
                   <TextField
                     id={`label-${row.key}`}
                     label="内容"
@@ -66,7 +60,7 @@ export function TimetableRows({ rows, onChange, error }: Props) {
                     error={errorOf("label")}
                   />
                 </div>
-                <div className="w-14">
+                <div className="w-full @2xl:w-14">
                   <TextField
                     id={`color-${row.key}`}
                     label="色"

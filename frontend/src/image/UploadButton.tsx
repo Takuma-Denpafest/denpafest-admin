@@ -7,8 +7,8 @@ import { ACCEPTED_TYPES } from "./upload";
 
 type Props = {
   label: string;
-  /** 文字を出さず、アイコンだけにする */
-  iconOnly?: boolean;
+  /** 何の写真かを含む名前。同じボタンが並ぶときに付ける */
+  name?: string;
   multiple?: boolean;
   pending: boolean;
   onSelect: (files: File[]) => void;
@@ -16,7 +16,7 @@ type Props = {
 };
 
 export function UploadButton(props: Props) {
-  const { label, iconOnly, multiple, pending, onSelect, className } = props;
+  const { label, name = label, multiple, pending, onSelect, className } = props;
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -26,7 +26,7 @@ export function UploadButton(props: Props) {
         accept={ACCEPTED_TYPES}
         multiple={multiple}
         hidden
-        aria-label={label}
+        aria-label={name}
         onChange={({ target }) => {
           const files = [...(target.files ?? [])];
           // 同じファイルをもう一度選べるようにする。
@@ -38,13 +38,13 @@ export function UploadButton(props: Props) {
         type="button"
         variant="outline"
         className={cn(className)}
-        aria-label={iconOnly ? label : undefined}
-        title={iconOnly ? label : undefined}
+        aria-label={name}
+        title={name === label ? undefined : name}
         disabled={pending}
         onClick={() => input.current?.click()}
       >
         {pending ? <Spinner /> : <ImagePlusIcon />}
-        {!iconOnly && label}
+        <span>{label}</span>
       </Button>
     </>
   );

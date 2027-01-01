@@ -1,8 +1,7 @@
 import { useQuery } from "@connectrpc/connect-query";
-import { XIcon } from "lucide-react";
 import { v7 as uuidv7 } from "uuid";
 import type { ApiError } from "@/api/errors";
-import { Row, RowList } from "@/components/RowList";
+import { Row, RowDelete, RowList } from "@/components/RowList";
 import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
@@ -55,15 +54,10 @@ export function SessionRows({ label, rows, onChange, error }: Props) {
                 key={row.key}
                 title={`${index + 1}件目`}
                 actions={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`${index + 1}件目の${label}を削除`}
+                  <RowDelete
+                    label={`${index + 1}件目の${label}を削除`}
                     onClick={() => onChange(rows.filter((other) => other !== row))}
-                  >
-                    <XIcon />
-                  </Button>
+                  />
                 }
               >
                 <div className="w-full @2xl:w-40">
@@ -102,11 +96,13 @@ export function SessionRows({ label, rows, onChange, error }: Props) {
                   />
                 </div>
                 {outside ? (
-                  <FieldError className="order-1 w-full">
+                  <FieldError className="w-full @2xl:order-2">
                     開場時間（{day.opensAt}〜{day.closesAt}）の中にしてください。
                   </FieldError>
                 ) : (
-                  failed && <FieldError className="order-1 w-full">{failed.message}</FieldError>
+                  failed && (
+                    <FieldError className="w-full @2xl:order-2">{failed.message}</FieldError>
+                  )
                 )}
               </Row>
             );

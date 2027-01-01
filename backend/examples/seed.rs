@@ -74,11 +74,11 @@ async fn main() -> anyhow::Result<()> {
         if is_new {
             start_publishing(&admin, &config).await?;
         }
-        eprintln!("{YEAR}年度に見本データを入れました。");
+        eprintln!("added sample data to {YEAR}");
     } else {
-        eprintln!("{YEAR}年度にはデータがあるので、見本データは入れません。");
+        eprintln!("{YEAR} already has data, so no sample data was added");
     }
-    eprintln!("実行委員のパスワード（団体のパスワードは「団体」の画面で見られます）:");
+    eprintln!("admin password (organization passwords are shown in the admin app):");
     println!("{password}");
     Ok(())
 }

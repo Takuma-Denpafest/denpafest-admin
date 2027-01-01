@@ -167,7 +167,7 @@ pub struct TestDb {
 
 impl TestDb {
     pub async fn create() -> (Self, Db) {
-        let admin_url = std::env::var("DATABASE_URL").expect("DATABASE_URL が必要です");
+        let admin_url = std::env::var("DATABASE_URL").expect("DATABASE_URL is required");
         let name = format!("test_{}", Uuid::new_v4().simple());
         execute(&admin_url, &format!("CREATE DATABASE {name}")).await;
 
@@ -177,7 +177,10 @@ impl TestDb {
     }
 
     pub fn url(&self) -> String {
-        let (server, _) = self.admin_url.rsplit_once('/').expect("DB名のあるURL");
+        let (server, _) = self
+            .admin_url
+            .rsplit_once('/')
+            .expect("URL with a database name");
         format!("{server}/{}", self.name)
     }
 
@@ -194,8 +197,8 @@ async fn execute(url: &str, sql: &str) {
 
 /// 途中で切れるように、DBとの間に中継を挟む。中継を止めるとすべての接続が切れる。
 pub async fn proxy(url: &str) -> (String, tokio::task::JoinHandle<()>) {
-    let (credentials, rest) = url.rsplit_once('@').expect("利用者名のあるURL");
-    let (upstream, name) = rest.split_once('/').expect("DB名のあるURL");
+    let (credentials, rest) = url.rsplit_once('@').expect("URL with a user name");
+    let (upstream, name) = rest.split_once('/').expect("URL with a database name");
     let upstream = upstream.to_owned();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

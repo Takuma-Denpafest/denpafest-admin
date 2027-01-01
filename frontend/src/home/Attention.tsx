@@ -15,7 +15,7 @@ export function Attention() {
   const events = useQuery(EventService.method.listEvents);
   const news = useQuery(NewsService.method.listNews);
   const queries = [organizations, events, news];
-  // 一部だけを見て「ありません」と出さないように、すべてそろうまで待つ。
+  // 一部だけを見て「なし」と出さないように、すべてそろうまで待つ。
   const waiting = queries.find(({ isError }) => isError) ?? queries.find(({ data }) => !data);
 
   const items = organizations.data?.items ?? [];
@@ -68,7 +68,7 @@ export function Attention() {
           ))}
         </ul>
       ) : (
-        <p className="p-5 pt-0 text-muted-foreground">ありません。</p>
+        <p className="p-5 pt-0 text-muted-foreground">なし</p>
       )}
     </section>
   );

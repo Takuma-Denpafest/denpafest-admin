@@ -86,7 +86,7 @@ function Overview({ status, linkToSettings }: OverviewProps) {
         )}
         {settings?.endpoint && <Item label="同期先">{settings.bucket}</Item>}
         <Item label="前回の公開">
-          {lastSuccess ? formatTimestamp(lastSuccess.finishedAt) : "まだありません"}
+          {lastSuccess ? formatTimestamp(lastSuccess.finishedAt) : "なし"}
         </Item>
         {!blocked && nextRunAt && <Item label="次の同期">{formatTimestamp(nextRunAt)}</Item>}
       </dl>
@@ -109,9 +109,7 @@ function Overview({ status, linkToSettings }: OverviewProps) {
             </ul>
           ) : (
             <p className="text-muted-foreground">
-              {needsPublish && latest
-                ? "ありませんが、次の同期ですべて送り直します。"
-                : "ありません。"}
+              {needsPublish && latest ? "なし（次の同期ですべて送り直します）" : "なし"}
             </p>
           )}
         </div>

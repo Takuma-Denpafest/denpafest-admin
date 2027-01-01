@@ -42,7 +42,7 @@ impl Entity for OrganizationContent {
             return Err(AppError::invalid("type", ErrorReason::InvalidValue));
         }
         if self.org_type == OrganizationType::NoBooth {
-            let used_by = booth_names(change, id).await?;
+            let used_by = self.used_by(change, id).await?;
             if !used_by.is_empty() {
                 return Err(AppError::InUse { used_by });
             }
@@ -78,7 +78,11 @@ impl Entity for OrganizationContent {
     }
 
     async fn used_by(&self, change: &mut Change<'_>, id: Uuid) -> Result<Vec<String>, AppError> {
-        booth_names(change, id).await
+        let booth = Booth::filter_by_organization_id(id)
+            .first()
+            .exec(&mut change.tx)
+            .await?;
+        Ok(booth.into_iter().map(|booth| booth.name).collect())
     }
 
     async fn remove(&self, change: &mut Change<'_>, id: Uuid) -> Result<(), AppError> {
@@ -101,13 +105,6 @@ impl Entity for OrganizationContent {
             .await?;
         Ok(())
     }
-}
-
-async fn booth_names(change: &mut Change<'_>, id: Uuid) -> Result<Vec<String>, AppError> {
-    let booths = Booth::filter_by_organization_id(id)
-        .exec(&mut change.tx)
-        .await?;
-    Ok(booths.into_iter().map(|booth| booth.name).collect())
 }
 
 impl From<&Organization> for OrganizationContent {

@@ -24,3 +24,8 @@ snapshot_name = "0003_snapshot.toml"
 id = 164618675839741774
 name = "0004_create_images.sql"
 snapshot_name = "0004_snapshot.toml"
+
+[[migrations]]
+id = 6777057784838723178
+name = "0005_one_booth_per_organization.sql"
+snapshot_name = "0005_snapshot.toml"

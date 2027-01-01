@@ -3,13 +3,13 @@ use uuid::Uuid;
 
 use super::{FestivalDay, Location, Organization};
 
-/// 出展。営業時間とメニューも、この版番号でまとめて守る。
+/// 出展。1つの団体に1つだけ。営業時間とメニューも、この版番号でまとめて守る。
 #[derive(Debug, toasty::Model)]
 pub struct Booth {
     #[key]
     pub id: Uuid,
 
-    #[index]
+    #[unique]
     pub organization_id: Uuid,
     #[belongs_to]
     pub organization: toasty::Deferred<Organization>,

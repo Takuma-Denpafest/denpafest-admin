@@ -60,6 +60,8 @@ enum ErrorReason {
   ERROR_REASON_IMAGE_NOT_FOUND = 27;
   // 写真の保存先を使えない
   ERROR_REASON_IMAGE_STORAGE_FAILED = 28;
+  // 団体にはすでに出展がある。related にその名前を入れる
+  ERROR_REASON_BOOTH_EXISTS = 29;
 }
 
 // ConnectのエラーのdetailsにAPIが必ず1つ入れる。

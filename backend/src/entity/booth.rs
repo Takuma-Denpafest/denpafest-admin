@@ -272,9 +272,18 @@ impl Entity for BoothContent {
         Ok(booth.map(|booth| (booth.version, (&booth).into())))
     }
 
-    async fn check(&self, change: &mut Change<'_>, _: Uuid) -> Result<(), AppError> {
+    async fn check(&self, change: &mut Change<'_>, id: Uuid) -> Result<(), AppError> {
         self.check_values()?;
-        self.check_references(change).await
+        self.check_references(change).await?;
+        // 追加だけでなく、削除した出展を戻すときにも起こる。
+        let current = Booth::filter_by_organization_id(self.organization_id)
+            .first()
+            .exec(&mut change.tx)
+            .await?;
+        match current {
+            Some(booth) if booth.id != id => Err(AppError::BoothExists { name: booth.name }),
+            _ => Ok(()),
+        }
     }
 
     async fn insert(&self, change: &mut Change<'_>, id: Uuid) -> Result<(), AppError> {

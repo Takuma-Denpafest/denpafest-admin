@@ -48,6 +48,8 @@ const messages: Record<ErrorReason, (info: ErrorInfo) => string> = {
   [ErrorReason.IMAGE_TOO_LARGE]: () => "大きすぎます。10MBまでの写真にしてください。",
   [ErrorReason.IMAGE_NOT_FOUND]: () =>
     "写真が残っていません。外してから、もう一度追加してください。",
+  [ErrorReason.BOOTH_EXISTS]: (info) =>
+    `この団体には、すでに出展${quote(info.related)}があります。出展は1つの団体に1つだけです。`,
   [ErrorReason.IMAGE_STORAGE_FAILED]: () =>
     "写真の保存先につながりません。時間をおいて、もう一度試してください。",
 };

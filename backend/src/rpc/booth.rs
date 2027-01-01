@@ -5,11 +5,11 @@ use uuid::Uuid;
 
 use super::{check_order, content, live::Live, parse_id};
 use crate::{
-    access::{Access, Authorized},
+    access::Access,
     change::Record,
     entity::BoothContent,
     error::AppError,
-    model::{AuditAction, Booth, EntityType, Location, OrganizationType},
+    model::{AuditAction, Booth, EntityType, Location},
     proto::denpafest::admin::v1::{
         self as pb, BoothService, CreateBoothRequest, CreateBoothResponse, DeleteBoothRequest,
         DeleteBoothResponse, GetBoothRequest, GetBoothResponse, ListBoothsRequest,
@@ -20,35 +20,39 @@ use crate::{
 
 pub struct Booths(pub Access);
 
-impl Booths {
-    async fn list<R>(
+#[expect(
+    refining_impl_trait,
+    reason = "生成されたtraitより具体的な型を返す。connectrpcの標準の書き方"
+)]
+impl BoothService for Booths {
+    async fn list_booths(
         &self,
-        mut auth: Authorized<R>,
-        organization_id: Option<Uuid>,
-        can_create: bool,
-    ) -> Result<ListBoothsResponse, AppError> {
-        let festival_id = auth.principal.organization.festival_id;
+        ctx: RequestContext,
+        _req: ServiceRequest<'_, ListBoothsRequest>,
+    ) -> ServiceResult<ListBoothsResponse> {
+        let mut auth = self.0.festival(&ctx).await?;
+        let festival_id = auth.resource;
         let locations: HashMap<_, _> = Location::filter_by_festival_id(festival_id)
             .exec(&mut auth.db)
-            .await?
+            .await
+            .map_err(AppError::from)?
             .into_iter()
             .map(|location| (location.id, location.name))
             .collect();
-        let mut query = Booth::filter(Booth::fields().organization().festival_id().eq(festival_id));
-        if let Some(id) = organization_id {
-            query = query.filter(Booth::fields().organization_id().eq(id));
-        }
-        let booths = query
+        let booths = Booth::filter(Booth::fields().organization().festival_id().eq(festival_id))
             .include(Booth::fields().organization())
             .include(Booth::fields().sessions())
             .order_by(Booth::fields().position().asc())
             .exec(&mut auth.db)
-            .await?;
+            .await
+            .map_err(AppError::from)?;
         let live = Live::load(&mut auth.db, festival_id).await?;
-        Ok(ListBoothsResponse {
-            can_create,
-            can_reorder: organization_id.is_none()
-                && self.0.can_on_festival(&auth.principal, "reorderBooths")?,
+        let own = &auth.principal.organization;
+        Response::ok(ListBoothsResponse {
+            can_create: self
+                .0
+                .can_on_organization(&auth.principal, "createBooth", own)?,
+            can_reorder: self.0.can_on_festival(&auth.principal, "reorderBooths")?,
             items: booths
                 .into_iter()
                 .map(|booth| Item {
@@ -67,36 +71,6 @@ impl Booths {
                 .collect(),
             ..Default::default()
         })
-    }
-}
-
-#[expect(
-    refining_impl_trait,
-    reason = "生成されたtraitより具体的な型を返す。connectrpcの標準の書き方"
-)]
-impl BoothService for Booths {
-    async fn list_booths(
-        &self,
-        ctx: RequestContext,
-        req: ServiceRequest<'_, ListBoothsRequest>,
-    ) -> ServiceResult<ListBoothsResponse> {
-        let response = if req.organization_id.is_empty() {
-            let auth = self.0.festival(&ctx).await?;
-            let own = &auth.principal.organization;
-            let can_create = self
-                .0
-                .can_on_organization(&auth.principal, "createBooth", own)?;
-            self.list(auth, None, can_create).await?
-        } else {
-            let id = parse_id("organization_id", req.organization_id)?;
-            let auth = self.0.organization(&ctx, id).await?;
-            let can_create = auth.resource.org_type != OrganizationType::NoBooth
-                && self
-                    .0
-                    .can_on_organization(&auth.principal, "createBooth", &auth.resource)?;
-            self.list(auth, Some(id), can_create).await?
-        };
-        Response::ok(response)
     }
 
     async fn get_booth(

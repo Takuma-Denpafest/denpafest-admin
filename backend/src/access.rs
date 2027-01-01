@@ -562,6 +562,7 @@ mod tests {
             festival: festival.into(),
             credential_id: Uuid::from_u128(2),
             credential: toasty::Deferred::default(),
+            booth: toasty::Deferred::default(),
             name: "テスト".to_owned(),
             org_type,
             version: 1,
@@ -632,6 +633,7 @@ mod tests {
                 "deleteOrganization",
                 "editLocation",
                 "listOrganizations",
+                "listBooths",
                 "reorderBooths",
                 "reorderLocations",
                 "publishFestival",
@@ -671,7 +673,7 @@ mod tests {
         ] {
             assert_eq!(decide(action, Closed), ["locked"; 3], "{action}");
         }
-        for action in ["listOrganizations", "viewAuditLogs"] {
+        for action in ["listOrganizations", "listBooths", "viewAuditLogs"] {
             assert_eq!(
                 decide(action, Closed),
                 ["allow", "deny", "deny"],

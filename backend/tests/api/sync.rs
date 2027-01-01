@@ -10,7 +10,7 @@ use crate::{
     booth::{Setup, get, info, save, setup},
     login::{session, start},
     storage::Storage,
-    support::{Client, Reply, publisher},
+    support::{Client, Reply, images, publisher},
 };
 
 async fn status(client: &Client) -> Value {
@@ -61,7 +61,7 @@ async fn ready() -> (Setup, Storage, Publisher) {
     save(&s.admin, &s.booth, json!({ "locationId": s.location }))
         .await
         .ok();
-    let publisher = publisher(s.db.clone());
+    let publisher = publisher(s.db.clone(), &images(&storage.endpoint));
     (s, storage, publisher)
 }
 
@@ -168,7 +168,7 @@ async fn failures_keep_the_last_result_and_are_retried_in_full() {
     save(&s.admin, &s.booth, json!({ "name": "焼きそば" }))
         .await
         .ok();
-    storage.break_at(Some("json/events.json"));
+    storage.break_at(Some("public/json/events.json"));
     let failed = publisher.publish(None).await.unwrap().unwrap();
     assert_eq!(failed.failure, Some(PublishFailure::DestinationFailed));
     save(&s.admin, &s.booth, json!({ "name": "たこ焼き" }))

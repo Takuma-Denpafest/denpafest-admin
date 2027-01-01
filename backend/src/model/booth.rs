@@ -28,6 +28,8 @@ pub struct Booth {
     #[has_many]
     pub sessions: toasty::Deferred<Vec<BoothSession>>,
     #[has_many]
+    pub images: toasty::Deferred<Vec<BoothImage>>,
+    #[has_many]
     pub menu: toasty::Deferred<Vec<MenuItem>>,
 
     /// 同時編集の検出に使う版番号。最後に変更したときの `Festival::version`
@@ -64,6 +66,21 @@ pub struct BoothSession {
     pub ends_at: Time,
 }
 
+/// 出展の写真。先頭が代表の写真になる
+#[derive(Debug, toasty::Model)]
+pub struct BoothImage {
+    #[key]
+    pub id: Uuid,
+
+    #[index]
+    pub booth_id: Uuid,
+    #[belongs_to]
+    pub booth: toasty::Deferred<Booth>,
+
+    pub image_id: Uuid,
+    pub position: i32,
+}
+
 #[derive(Debug, toasty::Model)]
 pub struct MenuItem {
     #[key]
@@ -78,5 +95,6 @@ pub struct MenuItem {
     /// 円
     pub price: i32,
     pub description: Option<String>,
+    pub image_id: Option<Uuid>,
     pub position: i32,
 }

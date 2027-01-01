@@ -14,7 +14,7 @@ use serde_json::Value;
 
 const ACCESS_KEY_ID: &str = "test-access-key";
 
-/// S3互換ストレージの代わり。バケットは `public` だけがあり、`json/` だけに書き込める。
+/// S3互換ストレージの代わり。バケットは、同期先の `public` と写真の `images` だけがある。
 #[derive(Clone)]
 pub struct Storage {
     pub endpoint: String,
@@ -23,7 +23,8 @@ pub struct Storage {
 
 #[derive(Default)]
 struct Contents {
-    files: BTreeMap<String, Value>,
+    /// バケット名から始まるパスごとの中身
+    files: BTreeMap<String, Bytes>,
     writes: usize,
     /// ここに書き込もうとすると失敗する
     broken: Option<&'static str>,
@@ -52,8 +53,34 @@ impl Storage {
         })
     }
 
+    /// 同期先のJSON
     pub fn files(&self) -> BTreeMap<String, Value> {
-        self.state.lock().unwrap().files.clone()
+        self.paths("public/json/")
+            .into_iter()
+            .map(|path| {
+                let file = serde_json::from_slice(&self.read(&path)).unwrap();
+                (path.trim_start_matches("public/").to_owned(), file)
+            })
+            .collect()
+    }
+
+    pub fn paths(&self, prefix: &str) -> Vec<String> {
+        let state = self.state.lock().unwrap();
+        let paths = state.files.keys().filter(|path| path.starts_with(prefix));
+        paths.cloned().collect()
+    }
+
+    pub fn read(&self, path: &str) -> Bytes {
+        self.state.lock().unwrap().files[path].clone()
+    }
+
+    pub fn write(&self, path: &str, content: Bytes) {
+        let mut state = self.state.lock().unwrap();
+        state.files.insert(path.to_owned(), content);
+    }
+
+    pub fn remove(&self, path: &str) {
+        self.state.lock().unwrap().files.remove(path).unwrap();
     }
 
     pub fn writes(&self) -> usize {
@@ -76,9 +103,13 @@ async fn handle(
     if !authorization.contains(&format!("Credential={ACCESS_KEY_ID}/")) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Some(path) = uri.path().strip_prefix("/public/") else {
+    let path = uri.path().trim_start_matches('/');
+    if !["public/", "images/"]
+        .iter()
+        .any(|bucket| path.starts_with(bucket))
+    {
         return StatusCode::NOT_FOUND.into_response();
-    };
+    }
     let query = uri.query().unwrap_or_default();
     if method == Method::POST && query.contains("uploads") {
         return "<InitiateMultipartUploadResult><UploadId>1</UploadId></InitiateMultipartUploadResult>"
@@ -87,17 +118,31 @@ async fn handle(
     if method == Method::DELETE && query.contains("uploadId=1") {
         return StatusCode::NO_CONTENT.into_response();
     }
-    assert_eq!((&method, query), (&Method::PUT, ""), "{uri}");
-    assert_eq!(
-        headers[header::CONTENT_TYPE],
-        "application/json; charset=utf-8"
-    );
     let mut state = storage.state.lock().unwrap();
-    if state.broken == Some(path) {
-        return StatusCode::BAD_REQUEST.into_response();
+    let modified = (header::LAST_MODIFIED, "Fri, 01 Jan 2027 00:00:00 GMT");
+    match method {
+        Method::GET | Method::HEAD => match state.files.get(path) {
+            Some(file) => ([(header::ETAG, "\"1\""), modified], file.clone()).into_response(),
+            None => StatusCode::NOT_FOUND.into_response(),
+        },
+        Method::DELETE => {
+            state.files.remove(path);
+            StatusCode::NO_CONTENT.into_response()
+        }
+        Method::PUT => {
+            let expected = if path.ends_with(".webp") {
+                "image/webp"
+            } else {
+                "application/json; charset=utf-8"
+            };
+            assert_eq!(headers[header::CONTENT_TYPE], expected);
+            if state.broken == Some(path) {
+                return StatusCode::BAD_REQUEST.into_response();
+            }
+            state.writes += 1;
+            state.files.insert(path.to_owned(), body);
+            [(header::ETAG, "\"1\"")].into_response()
+        }
+        _ => StatusCode::METHOD_NOT_ALLOWED.into_response(),
     }
-    state.writes += 1;
-    let file = serde_json::from_slice(&body).unwrap();
-    state.files.insert(path.to_owned(), file);
-    [(header::ETAG, "\"1\"")].into_response()
 }

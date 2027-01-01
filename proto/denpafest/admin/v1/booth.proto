@@ -57,6 +57,8 @@ message BoothContent {
   PublishStatus status = 5;
   repeated BoothSession sessions = 6;
   repeated MenuItem menu = 7;
+  // 写真のID。先頭が代表の写真
+  repeated string image_ids = 8;
 }
 
 message BoothSession {
@@ -71,6 +73,8 @@ message MenuItem {
   // 円
   int32 price = 2;
   string description = 3;
+  // 写真がなければ空
+  string image_id = 4;
 }
 
 message ListBoothsRequest {

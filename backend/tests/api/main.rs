@@ -9,6 +9,7 @@
 mod audit;
 mod booth;
 mod festival;
+mod image;
 mod login;
 mod status;
 mod storage;

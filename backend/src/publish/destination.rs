@@ -1,32 +1,19 @@
 //! 同期先（S3互換のストレージ）への書き込み
 
-use std::time::Duration;
-
 use anyhow::Context;
+use axum::body::Bytes;
 use http::Uri;
-use object_store::{
-    Attribute, Attributes, BackoffConfig, ClientOptions, ObjectStore, ObjectStoreExt, PutOptions,
-    RetryConfig,
-    aws::{AmazonS3, AmazonS3Builder},
-    path::Path,
-};
 use serde_json::Value;
 
 use crate::{
+    bucket::Bucket,
     error::AppError,
     model::{PublishFailure, SyncSettings},
     proto::denpafest::admin::v1::ErrorReason,
     secret::SecretKey,
 };
 
-/// 同期先の場所と鍵。鍵をログに出さないように、`Debug` は付けない。
-#[derive(Clone)]
-pub struct Destination {
-    pub endpoint: String,
-    pub bucket: String,
-    pub access_key_id: String,
-    pub secret_access_key: String,
-}
+pub struct Destination(pub Bucket);
 
 impl Destination {
     /// 未設定なら `None`
@@ -39,69 +26,41 @@ impl Destination {
         ) else {
             return Ok(None);
         };
-        Ok(Some(Self {
+        Ok(Some(Self(Bucket {
             endpoint: endpoint.clone(),
-            bucket: bucket.clone(),
+            name: bucket.clone(),
             access_key_id: access_key_id.clone(),
             secret_access_key: secret.decrypt(settings.id, encrypted)?,
-        }))
+        })))
     }
 
-    /// 書き込めるかを確かめる。バケットの中身は変えない。
-    ///
-    /// 分割での書き込みを始め、何も送らずに取り消す。
+    /// 書き込めるかを確かめる。
     pub async fn check(&self) -> Result<(), PublishFailure> {
-        let path = Path::from("json/connection-test");
-        let result = async {
-            let mut upload = self.store()?.put_multipart(&path).await?;
-            upload.abort().await
-        };
-        result.await.map_err(|error| self.failure(&error))
+        let result = self.0.check("json/connection-test").await;
+        result.map_err(|error| self.failure(&error))
     }
 
-    pub async fn put(&self, name: &str, file: &Value) -> Result<(), PublishFailure> {
-        let path = Path::from(format!("json/{name}.json"));
-        let attributes =
-            Attributes::from_iter([(Attribute::ContentType, "application/json; charset=utf-8")]);
-        let result = async {
-            self.store()?
-                .put_opts(&path, file.to_string().into(), PutOptions::from(attributes))
-                .await
-        };
-        result
-            .await
-            .map(|_| ())
-            .map_err(|error| self.failure(&error))
+    pub async fn put_json(&self, name: &str, file: &Value) -> Result<(), PublishFailure> {
+        let (path, content) = (format!("json/{name}.json"), file.to_string().into());
+        let content_type = "application/json; charset=utf-8";
+        let result = self.0.put(&path, content, content_type).await;
+        result.map_err(|error| self.failure(&error))
     }
 
-    fn store(&self) -> object_store::Result<AmazonS3> {
-        AmazonS3Builder::new()
-            .with_endpoint(&self.endpoint)
-            .with_bucket_name(&self.bucket)
-            .with_access_key_id(&self.access_key_id)
-            .with_secret_access_key(&self.secret_access_key)
-            // R2は auto だけを受け付ける。
-            .with_region("auto")
-            .with_client_options(
-                ClientOptions::new()
-                    // 学内のS3互換ストレージはHTTPのことがある。鍵そのものは送らず、署名だけを送る。
-                    .with_allow_http(true)
-                    .with_connect_timeout(Duration::from_secs(5))
-                    .with_timeout(Duration::from_secs(20)),
-            )
-            .with_retry(RetryConfig {
-                max_retries: 2,
-                retry_timeout: Duration::from_secs(20),
-                backoff: BackoffConfig::default(),
-            })
-            .build()
+    pub async fn has(&self, key: &str) -> Result<bool, PublishFailure> {
+        let result = self.0.exists(key).await;
+        result.map_err(|error| self.failure(&error))
+    }
+
+    pub async fn put_image(&self, key: &str, content: Bytes) -> Result<(), PublishFailure> {
+        let result = self.0.put(key, content, crate::images::CONTENT_TYPE).await;
+        result.map_err(|error| self.failure(&error))
     }
 
     fn failure(&self, error: &object_store::Error) -> PublishFailure {
-        // 同期先によっては、エラーの本文にアクセスキーが入る。
-        let detail = error.to_string().replace(&self.access_key_id, "***");
+        let detail = self.0.describe(error);
         tracing::warn!(
-            endpoint = self.endpoint,
+            endpoint = self.0.endpoint,
             error = detail,
             "sync destination failed"
         );

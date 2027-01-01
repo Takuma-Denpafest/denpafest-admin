@@ -62,6 +62,17 @@ action createBooth, editBooth, deleteBooth in [useOwnData, change] appliesTo {
   resource: Organization,
 };
 
+// 写真の操作の対象は、その写真を使う団体
+action viewImage in [useOwnData] appliesTo {
+  principal: Organization,
+  resource: Organization,
+};
+
+action uploadImage in [useOwnData, change] appliesTo {
+  principal: Organization,
+  resource: Organization,
+};
+
 // 出展の場所が変わる保存では、editBooth に加えて判定する。
 action assignLocation in [change] appliesTo {
   principal: Organization,

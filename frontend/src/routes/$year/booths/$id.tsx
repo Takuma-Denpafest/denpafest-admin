@@ -8,6 +8,7 @@ import { useSession } from "@/auth/session";
 import { type BoothForm, toContent, toForm } from "@/booth/form";
 import { liveStateLabels } from "@/booth/labels";
 import { MenuRows } from "@/booth/MenuRows";
+import { PhotoList } from "@/booth/PhotoList";
 import { SessionRows } from "@/booth/SessionRows";
 import { BackLink } from "@/components/BackLink";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -33,6 +34,7 @@ import {
   PublishStatus,
 } from "@/gen/denpafest/admin/v1/booth_pb";
 import { LocationService } from "@/gen/denpafest/admin/v1/location_pb";
+import { useIsUploading } from "@/image/upload";
 
 export const Route = createFileRoute("/$year/booths/$id")({ component: BoothDetail });
 
@@ -130,12 +132,15 @@ function Editor({ booth }: { booth: GetBoothResponse }) {
   const dirty = changedFields(BoothContentSchema, opened.content, content).length > 0;
   useUnsavedWarning(dirty);
 
+  const uploading = useIsUploading();
+  const busy = save.isPending || uploading;
+
   const error = save.error ? describeError(save.error) : undefined;
   const errorOf = (field: string) => (error?.field === field ? error.message : undefined);
   const isDraft = opened.content.status === PublishStatus.DRAFT;
 
-  function change(part: Partial<BoothForm>) {
-    setForm({ ...form, ...part });
+  function change(part: Partial<BoothForm> | ((form: BoothForm) => Partial<BoothForm>)) {
+    setForm((form) => ({ ...form, ...(typeof part === "function" ? part(form) : part) }));
     setMessage("");
     // 直した後まで、前の保存の誤りを残さない。
     if (save.error) save.reset();
@@ -143,7 +148,7 @@ function Editor({ booth }: { booth: GetBoothResponse }) {
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (save.isPending) return;
+    if (busy) return;
     const button = event.submitter as HTMLButtonElement | null;
     const status = button?.name === "status" ? Number(button.value) : opened.content.status;
     setMessage("");
@@ -207,29 +212,37 @@ function Editor({ booth }: { booth: GetBoothResponse }) {
           error={error}
         />
       </FormSection>
+      <FormSection title="写真">
+        <PhotoList
+          organizationId={form.organizationId}
+          ids={form.imageIds}
+          onChange={(update) => change(({ imageIds }) => ({ imageIds: update(imageIds) }))}
+          error={errorOf("image_ids")}
+        />
+      </FormSection>
       <FormSection title="メニュー">
-        <MenuRows rows={form.menu} onChange={(menu) => change({ menu })} error={error} />
+        <MenuRows
+          organizationId={form.organizationId}
+          rows={form.menu}
+          onChange={(update) => change(({ menu }) => ({ menu: update(menu) }))}
+          error={error}
+        />
       </FormSection>
       {error && !error.field && !error.notLoggedIn && <ErrorAlert error={save.error} />}
       <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t bg-background py-4">
         {/* Enterキーでは、並びが最初のボタンが押されたことになる。公開は必ず後に置く。 */}
         {isDraft ? (
           <>
-            <Button type="submit" variant="outline" disabled={save.isPending || !dirty}>
+            <Button type="submit" variant="outline" disabled={busy || !dirty}>
               下書きを保存
             </Button>
-            <Button
-              type="submit"
-              name="status"
-              value={PublishStatus.PUBLISHED}
-              disabled={save.isPending}
-            >
+            <Button type="submit" name="status" value={PublishStatus.PUBLISHED} disabled={busy}>
               公開する
             </Button>
           </>
         ) : (
           <>
-            <Button type="submit" disabled={save.isPending || !dirty}>
+            <Button type="submit" disabled={busy || !dirty}>
               保存
             </Button>
             <Button
@@ -237,7 +250,7 @@ function Editor({ booth }: { booth: GetBoothResponse }) {
               variant="outline"
               name="status"
               value={PublishStatus.DRAFT}
-              disabled={save.isPending}
+              disabled={busy}
             >
               下書きに戻す
             </Button>
@@ -246,9 +259,11 @@ function Editor({ booth }: { booth: GetBoothResponse }) {
         <span role="status" className="text-sm text-muted-foreground">
           {error?.field
             ? "保存できませんでした。入力を確かめてください"
-            : dirty
-              ? "保存していない変更があります"
-              : message}
+            : uploading
+              ? "写真を送っています"
+              : dirty
+                ? "保存していない変更があります"
+                : message}
         </span>
       </div>
       <ConflictDialog
@@ -282,8 +297,8 @@ function DeleteBooth({ id, name }: { id: string; name: string }) {
       title={`「${name}」を削除しますか？`}
       description={
         canViewLogs
-          ? "営業時間とメニューも一緒に削除します。監査ログから元に戻せます。"
-          : "営業時間とメニューも一緒に削除します。元に戻せるのは実行委員だけです。"
+          ? "営業時間、写真、メニューも一緒に削除します。監査ログから元に戻せます。"
+          : "営業時間、写真、メニューも一緒に削除します。元に戻せるのは実行委員だけです。"
       }
       action="削除"
       onConfirm={async () => {

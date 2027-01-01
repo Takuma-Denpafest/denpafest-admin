@@ -53,6 +53,13 @@ enum ErrorReason {
   ERROR_REASON_INVALID_DOCUMENT = 23;
   // 公開の途中でサーバーが止まった
   ERROR_REASON_INTERRUPTED = 24;
+  // 写真として読めないか、受け付けない形式
+  ERROR_REASON_INVALID_IMAGE = 25;
+  ERROR_REASON_IMAGE_TOO_LARGE = 26;
+  // 写真がないか、ほかの団体の写真
+  ERROR_REASON_IMAGE_NOT_FOUND = 27;
+  // 写真の保存先を使えない
+  ERROR_REASON_IMAGE_STORAGE_FAILED = 28;
 }
 
 // ConnectのエラーのdetailsにAPIが必ず1つ入れる。

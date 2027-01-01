@@ -1,11 +1,15 @@
-use axum::{Router, body::Body};
+use axum::{
+    Router,
+    body::{Body, Bytes},
+};
 use clap::Parser;
 use denpafest_admin::{
     config::{Cli, Config},
     db,
+    images::ImageStore,
     publish::Publisher,
 };
-use http::{HeaderMap, Request, StatusCode, header};
+use http::{HeaderMap, Request, Response, StatusCode, header};
 use http_body_util::BodyExt;
 use serde_json::Value;
 use toasty::Db;
@@ -18,18 +22,33 @@ pub fn config() -> Config {
         "--database-url=unused",
         "--secret-key=dGVzdC10ZXN0LXRlc3QtdGVzdC10ZXN0LXRlc3QtdGVzdA==",
         "--trust-forwarded-for",
+        "--image-endpoint=http://127.0.0.1:1",
+        "--image-bucket=images",
+        "--image-access-key-id=test-access-key",
+        "--image-secret-access-key=test-secret-key",
     ])
     .config
 }
 
+/// 写真の保存先はつながらない。写真を使うテストでは [`app_with`] を使う。
 pub fn app(db: Db) -> Router {
-    let publisher = publisher(db.clone());
-    denpafest_admin::http::app(db, &config(), &publisher).unwrap()
+    app_with(db, &images(&config().images.image_endpoint))
+}
+
+pub fn app_with(db: Db, images: &ImageStore) -> Router {
+    let publisher = publisher(db.clone(), images);
+    denpafest_admin::http::app(db, &config(), images, &publisher).unwrap()
+}
+
+pub fn images(endpoint: &str) -> ImageStore {
+    let mut config = config();
+    endpoint.clone_into(&mut config.images.image_endpoint);
+    ImageStore::new((&config.images).into())
 }
 
 /// 定期の同期を始めていない。テストから `publish(None)` を呼ぶ。
-pub fn publisher(db: Db) -> Publisher {
-    Publisher::new(db, config().secret_key).unwrap()
+pub fn publisher(db: Db, images: &ImageStore) -> Publisher {
+    Publisher::new(db, config().secret_key, images.clone()).unwrap()
 }
 
 /// 1人の利用者。ログインすると、以後の呼び出しにCookieを付ける。
@@ -66,6 +85,24 @@ impl Client {
     pub fn with_year(mut self, year: &'static str) -> Self {
         self.year = Some(year);
         self
+    }
+
+    /// 同じ利用者のまま、別に作ったサーバーを使う。
+    pub fn on(mut self, app: &Router) -> Self {
+        self.app = app.clone();
+        self
+    }
+
+    /// RPCではないHTTPの処理を呼ぶ。
+    pub async fn send(&self, request: http::request::Builder, body: Vec<u8>) -> Response<Bytes> {
+        let mut request = request;
+        if let Some(cookie) = &self.cookie {
+            request = request.header(header::COOKIE, cookie);
+        }
+        let request = request.body(Body::from(body)).unwrap();
+        let response = self.app.clone().oneshot(request).await.unwrap();
+        let (parts, body) = response.into_parts();
+        Response::from_parts(parts, body.collect().await.unwrap().to_bytes())
     }
 
     pub async fn call(&self, method: &str, body: Value) -> Reply {

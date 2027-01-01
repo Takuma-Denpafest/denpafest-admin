@@ -18,10 +18,9 @@ services:
       interval: 1s
       timeout: 3s
       retries: 60
-  # 同期を手元で試すための、R2の代わり。mise run storage:up で起動する。
+  # 写真の保存先。同期を手元で試すときは、R2の代わりにもする。
   rustfs:
     image: rustfs/rustfs:1.1.0
-    profiles: [storage]
     environment:
       RUSTFS_ACCESS_KEY: denpafest
       RUSTFS_SECRET_KEY: denpafest-development

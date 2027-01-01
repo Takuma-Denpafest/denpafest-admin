@@ -5,6 +5,7 @@ pub mod documents;
 pub mod settings;
 
 use std::{
+    collections::BTreeSet,
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
 };
@@ -23,6 +24,7 @@ use self::{
 use crate::{
     change::{Actor, Record, record},
     error::AppError,
+    images::ImageStore,
     model::{
         AuditAction, EntityType, Publication, PublicationStatus, PublishFailure, SyncSettings,
     },
@@ -39,6 +41,7 @@ pub struct Publisher(Arc<Inner>);
 struct Inner {
     db: Db,
     secret: SecretKey,
+    images: ImageStore,
     checker: Checker,
     /// 公開は1つずつ順に行う。
     running: tokio::sync::Mutex<()>,
@@ -134,10 +137,11 @@ impl From<PublishFailure> for Failure {
 }
 
 impl Publisher {
-    pub fn new(db: Db, secret: SecretKey) -> anyhow::Result<Self> {
+    pub fn new(db: Db, secret: SecretKey, images: ImageStore) -> anyhow::Result<Self> {
         Ok(Self(Arc::new(Inner {
             db,
             secret,
+            images,
             checker: Checker::new()?,
             running: tokio::sync::Mutex::new(()),
             next_run_at: Mutex::new(None),
@@ -184,8 +188,8 @@ impl Publisher {
             organization_id: organization_id,
             organization_name: organization_name,
             status: PublicationStatus::Running,
-            endpoint: destination.endpoint.clone(),
-            bucket: destination.bucket.clone(),
+            endpoint: destination.0.endpoint.clone(),
+            bucket: destination.0.name.clone(),
             documents: Json(plan.documents.clone()),
             started_at: Timestamp::now(),
         })
@@ -197,7 +201,11 @@ impl Publisher {
             record(db, actor, plan.snapshot.festival.id, event).await?;
         }
 
-        let result = self.write(&destination, &plan.documents).await;
+        let sent = plan
+            .last_success
+            .map(|last| documents::image_keys(&last.documents.0))
+            .unwrap_or_default();
+        let result = self.write(&destination, &plan.documents, &sent).await;
         let publication = finish(db, publication, result).await?;
         if publication.status == PublicationStatus::Succeeded {
             tracing::info!(id = %publication.id, "published");
@@ -228,7 +236,14 @@ impl Publisher {
     }
 
     /// 検査してから、すべての公開JSONを書き込む。検査に失敗したら何も書き込まない。
-    async fn write(&self, destination: &Destination, documents: &Value) -> Result<(), Failure> {
+    ///
+    /// `sent` は、前の公開で同期先に送った写真。消すことはないので、改めて調べない。
+    async fn write(
+        &self,
+        destination: &Destination,
+        documents: &Value,
+        sent: &BTreeSet<String>,
+    ) -> Result<(), Failure> {
         if documents["festival"]["days"] == Value::Array(Vec::new()) {
             return Err(PublishFailure::NoFestivalDays.into());
         }
@@ -239,10 +254,20 @@ impl Publisher {
                 detail: Some(problems.join(", ")),
             });
         }
+        // 写真を先に送る。逆にすると、まだない写真を指す時間ができる。
+        for key in documents::image_keys(documents).difference(sent) {
+            if !destination.has(key).await? {
+                let content = self.0.images.read(key).await.map_err(|_| Failure {
+                    reason: PublishFailure::ImageUnavailable,
+                    detail: None,
+                })?;
+                destination.put_image(key, content).await?;
+            }
+        }
         let now = Timestamp::now();
         for name in documents::NAMES {
             let file = documents::file(documents, name, now);
-            destination.put(name, &file).await?;
+            destination.put_json(name, &file).await?;
         }
         Ok(())
     }

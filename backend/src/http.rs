@@ -1,3 +1,5 @@
+mod images;
+
 use std::net::{IpAddr, SocketAddr};
 
 use anyhow::Context;
@@ -16,20 +18,22 @@ use tower_http::{
     trace::TraceLayer,
 };
 
-use crate::{access::Access, config::Config, publish::Publisher, rpc};
+use crate::{access::Access, config::Config, images::ImageStore, publish::Publisher, rpc};
 
 /// 接続元のアドレス。ログインの失敗を数えるのに使う。
 #[derive(Debug, Clone, Copy)]
 pub struct ClientIp(pub IpAddr);
 
 pub async fn serve(config: &Config, db: Db) -> anyhow::Result<()> {
-    let publisher = Publisher::new(db.clone(), config.secret_key.clone())?;
-    let app = app(db, config, &publisher)?;
+    let images = ImageStore::new((&config.images).into());
+    let publisher = Publisher::new(db.clone(), config.secret_key.clone(), images.clone())?;
+    let app = app(db.clone(), config, &images, &publisher)?;
     let listener = tokio::net::TcpListener::bind(config.listen_addr)
         .await
         .with_context(|| format!("failed to listen on {}", config.listen_addr))?;
     tracing::info!("listening on http://{}", config.listen_addr);
     tokio::spawn(publisher.run_periodically());
+    tokio::spawn(images.clean_up_periodically(db));
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
@@ -40,11 +44,17 @@ pub async fn serve(config: &Config, db: Db) -> anyhow::Result<()> {
 }
 
 /// APIは `/api` の下、それ以外は画面を配信する。
-pub fn app(db: Db, config: &Config, publisher: &Publisher) -> anyhow::Result<Router> {
+pub fn app(
+    db: Db,
+    config: &Config,
+    images: &ImageStore,
+    publisher: &Publisher,
+) -> anyhow::Result<Router> {
     let access = Access::new(db, config.secret_key.clone())?;
     let mut app = Router::new()
         // プロセスが動いているかだけを返す。DBの状態は StatusService で見る。
         .route("/healthz", get(async || StatusCode::OK))
+        .merge(images::router(access.clone(), images.clone()))
         .nest_service("/api", rpc::router(&access, publisher).into_axum_service());
 
     if let Some(dir) = &config.static_dir {

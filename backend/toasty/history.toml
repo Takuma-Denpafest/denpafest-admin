@@ -19,3 +19,8 @@ snapshot_name = "0002_snapshot.toml"
 id = 818367883584696547
 name = "0003_create_publications_and_sync_settings.sql"
 snapshot_name = "0003_snapshot.toml"
+
+[[migrations]]
+id = 164618675839741774
+name = "0004_create_images.sql"
+snapshot_name = "0004_snapshot.toml"

@@ -36,6 +36,11 @@ pub enum AppError {
     /// 先に設定や準備が要る
     #[error("not ready: {0:?}")]
     NotReady(ErrorReason),
+    #[error("image too large")]
+    ImageTooLarge,
+    /// 写真の保存先を使えない。詳細は起きた場所でログに残す
+    #[error("image storage unavailable")]
+    ImageStorage,
     #[error("database operation failed")]
     Db(#[from] toasty::Error),
     #[error("internal error")]
@@ -101,6 +106,12 @@ impl From<AppError> for ConnectError {
                 })),
             AppError::NotReady(reason) => {
                 Self::failed_precondition(message).with_detail(info(reason))
+            }
+            AppError::ImageTooLarge => {
+                Self::resource_exhausted(message).with_detail(info(ErrorReason::ImageTooLarge))
+            }
+            AppError::ImageStorage => {
+                Self::unavailable(message).with_detail(info(ErrorReason::ImageStorageFailed))
             }
             // 詳細はログにだけ残し、応答には含めない。
             AppError::Db(source) if is_connection_failure(&source) => {

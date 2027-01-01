@@ -51,4 +51,6 @@ pub enum PublishFailure {
     BucketNotFound,
     /// 途中でサーバーが止まった
     Interrupted,
+    /// 写真の本体を読み出せない
+    ImageUnavailable,
 }

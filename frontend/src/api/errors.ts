@@ -43,6 +43,13 @@ const messages: Record<ErrorReason, (info: ErrorInfo) => string> = {
   [ErrorReason.INVALID_DOCUMENT]: (info) =>
     `公開するデータの形が正しくありません。開発者に伝えてください。（${info.related.join(", ")}）`,
   [ErrorReason.INTERRUPTED]: () => "途中でサーバーが止まりました。次の同期で送り直します。",
+  [ErrorReason.INVALID_IMAGE]: () =>
+    "写真として読めません。JPEG、PNG、WebPのどれかにしてください。",
+  [ErrorReason.IMAGE_TOO_LARGE]: () => "大きすぎます。10MBまでの写真にしてください。",
+  [ErrorReason.IMAGE_NOT_FOUND]: () =>
+    "写真が残っていません。外してから、もう一度追加してください。",
+  [ErrorReason.IMAGE_STORAGE_FAILED]: () =>
+    "写真の保存先につながりません。時間をおいて、もう一度試してください。",
 };
 
 const MAX_NAMES = 5;

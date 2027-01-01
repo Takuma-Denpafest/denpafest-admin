@@ -2,7 +2,7 @@
 //!
 //! 形は `schema/denpafest.schema.json` に従う。APIの型とは分け、画面の都合で変わらないようにする。
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 use anyhow::Context;
 use jiff::{
@@ -18,7 +18,8 @@ use uuid::Uuid;
 use crate::{
     error::AppError,
     model::{
-        Booth, Festival, FestivalDay, FestivalStatus, Location, OrganizationType, PublishStatus,
+        Booth, Festival, FestivalDay, FestivalStatus, Image, Location, OrganizationType,
+        PublishStatus,
     },
 };
 
@@ -70,6 +71,7 @@ impl Snapshot {
             .include(Booth::fields().organization())
             .include(Booth::fields().sessions().festival_day())
             .include(Booth::fields().menu())
+            .include(Booth::fields().images())
             .order_by(Booth::fields().position().asc())
             .exec(&mut tx)
             .await?;
@@ -153,13 +155,15 @@ fn booth(booth: &Booth) -> Value {
     sessions.sort();
     let mut menu: Vec<_> = booth.menu.get().iter().collect();
     menu.sort_by_key(|item| item.position);
+    let mut images: Vec<_> = booth.images.get().iter().collect();
+    images.sort_by_key(|image| image.position);
     json!({
         "id": booth.id,
         "name": booth.name,
         "org_name": organization.name,
         "org_type": org_type(organization.org_type),
         "description": booth.description,
-        "images": [],
+        "images": images.into_iter().map(|image| Image::key(image.image_id)).collect::<Vec<_>>(),
         "location_id": booth.location_id,
         "sessions": sessions
             .into_iter()
@@ -171,7 +175,7 @@ fn booth(booth: &Booth) -> Value {
                 "name": item.name,
                 "price": item.price,
                 "description": item.description,
-                "image": null,
+                "image": item.image_id.map(Image::key),
             }))
             .collect::<Vec<_>>(),
     })
@@ -258,6 +262,32 @@ impl Checker {
 /// 公開JSONの一覧の中身。一覧を持たない種類なら空
 pub fn items<'a>(documents: &'a Value, name: &str) -> &'a [Value] {
     documents[name][name].as_array().map_or(&[], Vec::as_slice)
+}
+
+/// 公開JSONが使っている写真のキー
+pub fn image_keys(documents: &Value) -> BTreeSet<String> {
+    fn collect(value: &Value, keys: &mut BTreeSet<String>) {
+        match value {
+            Value::Array(items) => items.iter().for_each(|item| collect(item, keys)),
+            Value::Object(fields) => {
+                for (name, value) in fields {
+                    match (name.as_str(), value) {
+                        ("image" | "banner", Value::String(key)) => {
+                            keys.insert(key.clone());
+                        }
+                        ("images", Value::Array(images)) => {
+                            keys.extend(images.iter().filter_map(Value::as_str).map(str::to_owned));
+                        }
+                        _ => collect(value, keys),
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut keys = BTreeSet::new();
+    collect(documents, &mut keys);
+    keys
 }
 
 pub fn find<'a>(documents: &'a Value, name: &str, id: Uuid) -> Option<&'a Value> {

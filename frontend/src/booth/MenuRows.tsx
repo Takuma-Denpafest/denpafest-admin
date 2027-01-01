@@ -4,18 +4,21 @@ import type { ApiError } from "@/api/errors";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
 import type { MenuRow } from "./form";
+import { MenuPhoto } from "./MenuPhoto";
 
 type Props = {
+  organizationId: string;
   rows: MenuRow[];
-  onChange: (rows: MenuRow[]) => void;
+  /** 写真を送り終わるまでに入力が進むので、今の行を受け取って変える。 */
+  onChange: (update: (rows: MenuRow[]) => MenuRow[]) => void;
   error?: ApiError;
 };
 
-export function MenuRows({ rows, onChange, error }: Props) {
+export function MenuRows({ organizationId, rows, onChange, error }: Props) {
   const update = (key: string, change: Partial<MenuRow>) =>
-    onChange(rows.map((row) => (row.key === key ? { ...row, ...change } : row)));
+    onChange((rows) => rows.map((row) => (row.key === key ? { ...row, ...change } : row)));
   const move = (row: MenuRow, to: number) =>
-    onChange(rows.filter((other) => other !== row).toSpliced(to, 0, row));
+    onChange((rows) => rows.filter(({ key }) => key !== row.key).toSpliced(to, 0, row));
 
   return (
     <>
@@ -30,6 +33,13 @@ export function MenuRows({ rows, onChange, error }: Props) {
                 key={row.key}
                 className="flex flex-wrap items-start gap-3 border-b pb-4 last:border-b-0 last:pb-0"
               >
+                <MenuPhoto
+                  organizationId={organizationId}
+                  name={name}
+                  id={row.imageId}
+                  onChange={(imageId) => update(row.key, { imageId })}
+                  error={errorOf("image_id")}
+                />
                 <div className="min-w-40 flex-2">
                   <TextField
                     id={`menu-name-${row.key}`}
@@ -68,7 +78,7 @@ export function MenuRows({ rows, onChange, error }: Props) {
                     error={errorOf("description")}
                   />
                 </div>
-                <div className="flex self-end">
+                <div className="flex self-end sm:self-start sm:pt-7">
                   <Button
                     type="button"
                     variant="ghost"
@@ -94,7 +104,7 @@ export function MenuRows({ rows, onChange, error }: Props) {
                     variant="ghost"
                     size="icon"
                     aria-label={`${name}を削除`}
-                    onClick={() => onChange(rows.filter((other) => other !== row))}
+                    onClick={() => onChange((rows) => rows.filter(({ key }) => key !== row.key))}
                   >
                     <XIcon />
                   </Button>
@@ -108,7 +118,12 @@ export function MenuRows({ rows, onChange, error }: Props) {
         type="button"
         variant="outline"
         className="self-start"
-        onClick={() => onChange([...rows, { key: uuidv7(), name: "", price: "", description: "" }])}
+        onClick={() =>
+          onChange((rows) => [
+            ...rows,
+            { key: uuidv7(), name: "", price: "", description: "", imageId: "" },
+          ])
+        }
       >
         メニューを追加
       </Button>

@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package denpafest.admin.v1;
 
+import "denpafest/admin/v1/content.proto";
 import "denpafest/admin/v1/options.proto";
 
 // 開催日
@@ -13,6 +14,14 @@ service FestivalDayService {
   // 同じIDで送り直しても1つしか作らない。
   rpc CreateFestivalDay(CreateFestivalDayRequest) returns (CreateFestivalDayResponse) {
     option (access).action = "createFestivalDay";
+  }
+  // 1日と、その日を使う出展と企画を返す。
+  rpc GetFestivalDay(GetFestivalDayRequest) returns (GetFestivalDayResponse) {
+    option (access).action = "viewFestivalDay";
+  }
+  // 開催日と、その日を使う出展と企画の時刻をまとめて変える。
+  rpc UpdateFestivalDay(UpdateFestivalDayRequest) returns (UpdateFestivalDayResponse) {
+    option (access).action = "editFestivalDay";
   }
   // 使用中の開催日は削除できない。
   rpc DeleteFestivalDay(DeleteFestivalDayRequest) returns (DeleteFestivalDayResponse) {
@@ -26,6 +35,16 @@ message FestivalDayContent {
   // HH:MM
   string opens_at = 2;
   string closes_at = 3;
+  // 早い順
+  repeated TimetableItem timetable = 4;
+}
+
+// タイムテーブルの1行
+message TimetableItem {
+  string starts_at = 1;
+  string label = 2;
+  // #rrggbb
+  string color = 3;
 }
 
 message ListFestivalDaysRequest {}
@@ -46,6 +65,49 @@ message CreateFestivalDayRequest {
 }
 
 message CreateFestivalDayResponse {}
+
+message GetFestivalDayRequest {
+  string id = 1;
+}
+
+message GetFestivalDayResponse {
+  // この日を使う出展か企画
+  message Use {
+    DaySessions sessions = 1;
+    string name = 2;
+    string organization_name = 3;
+    PublishStatus status = 4;
+  }
+  uint64 version = 1;
+  FestivalDayContent content = 2;
+  repeated Use booths = 3;
+  repeated Use events = 4;
+  bool can_edit = 5;
+}
+
+// 1つの出展か企画の、その日の時刻
+message DaySessions {
+  message Time {
+    string starts_at = 1;
+    string ends_at = 2;
+  }
+  string id = 1;
+  uint64 version = 2;
+  // 早い順
+  repeated Time times = 3;
+}
+
+message UpdateFestivalDayRequest {
+  string id = 1;
+  uint64 version = 2;
+  FestivalDayContent content = 3;
+  // 日付か開場時間を変えるときは、GetFestivalDay が返したものをすべて、新しい時刻にして送る。
+  // 時刻の数と順番は変えない。確認した後に変わったものがあれば、何も保存しない。
+  repeated DaySessions booths = 4;
+  repeated DaySessions events = 5;
+}
+
+message UpdateFestivalDayResponse {}
 
 message DeleteFestivalDayRequest {
   string id = 1;

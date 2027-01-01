@@ -1,14 +1,15 @@
 use connectrpc::{RequestContext, Response, ServiceRequest, ServiceResult};
 
-use super::parse_id;
+use super::{content, parse_id};
 use crate::{
     access::Access,
-    entity::check_name,
+    entity::{FestivalContent, check_edition, check_name},
     error::AppError,
     festival,
     proto::denpafest::admin::v1::{
         CreateFestivalRequest, CreateFestivalResponse, ErrorReason, FestivalService,
-        PublishFestivalRequest, PublishFestivalResponse,
+        GetFestivalRequest, GetFestivalResponse, PublishFestivalRequest, PublishFestivalResponse,
+        UpdateFestivalRequest, UpdateFestivalResponse,
     },
 };
 
@@ -19,6 +20,35 @@ pub struct Festivals(pub Access);
     reason = "生成されたtraitより具体的な型を返す。connectrpcの標準の書き方"
 )]
 impl FestivalService for Festivals {
+    async fn get_festival(
+        &self,
+        ctx: RequestContext,
+        _req: ServiceRequest<'_, GetFestivalRequest>,
+    ) -> ServiceResult<GetFestivalResponse> {
+        let principal = self.0.festival(&ctx).await?.principal;
+        let festival = principal.organization.festival.get();
+        Response::ok(GetFestivalResponse {
+            version: festival.info_version,
+            content: Some((&FestivalContent::from(festival)).into()).into(),
+            can_edit: self.0.can_on_festival(&principal, "editFestival")?,
+            ..Default::default()
+        })
+    }
+
+    async fn update_festival(
+        &self,
+        ctx: RequestContext,
+        req: ServiceRequest<'_, UpdateFestivalRequest>,
+    ) -> ServiceResult<UpdateFestivalResponse> {
+        let mut auth = self.0.festival(&ctx).await?;
+        let version = req.version;
+        let content = content::festival(req.to_owned_message().content.into_option())?;
+        let mut change = auth.begin().await?;
+        change.update(change.festival_id, version, content).await?;
+        change.commit().await?;
+        Response::ok(UpdateFestivalResponse::default())
+    }
+
     async fn create_festival(
         &self,
         ctx: RequestContext,
@@ -26,14 +56,15 @@ impl FestivalService for Festivals {
     ) -> ServiceResult<CreateFestivalResponse> {
         let mut auth = self.0.festival(&ctx).await?;
         check_name("name", req.name)?;
+        check_edition(req.edition)?;
         let actor = auth.actor();
         let festival = festival::create(
             &mut auth.db,
             &auth.secret,
             parse_id("id", req.id)?,
             // 年は後の並びや既定の年度を決めるので、打ち間違いをここで止める。
-            in_range("year", req.year, 2000, 2100)?,
-            in_range("edition", req.edition, 1, 999)?,
+            year(req.year)?,
+            req.edition,
             req.name.trim(),
             &actor,
         )
@@ -58,13 +89,11 @@ impl FestivalService for Festivals {
     }
 }
 
-fn in_range(field: &'static str, value: i32, min: i32, max: i32) -> Result<i32, AppError> {
-    let reason = if value == 0 {
-        ErrorReason::Required
-    } else if (min..=max).contains(&value) {
-        return Ok(value);
-    } else {
-        ErrorReason::InvalidValue
+fn year(year: i32) -> Result<i32, AppError> {
+    let reason = match year {
+        0 => ErrorReason::Required,
+        2000..=2100 => return Ok(year),
+        _ => ErrorReason::InvalidValue,
     };
-    Err(AppError::invalid(field, reason))
+    Err(AppError::invalid("year", reason))
 }

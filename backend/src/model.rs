@@ -11,6 +11,7 @@ mod organization;
 mod publication;
 mod publish_status;
 mod sync_settings;
+mod timetable_item;
 
 pub use audit_log::{AuditAction, AuditLog, EntityType};
 pub use booth::{Booth, BoothImage, BoothSession, MenuItem};
@@ -25,3 +26,4 @@ pub use organization::{Organization, OrganizationType};
 pub use publication::{Publication, PublicationStatus, PublishFailure};
 pub use publish_status::PublishStatus;
 pub use sync_settings::SyncSettings;
+pub use timetable_item::TimetableItem;

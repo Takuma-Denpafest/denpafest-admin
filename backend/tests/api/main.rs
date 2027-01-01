@@ -10,6 +10,7 @@ mod audit;
 mod booth;
 mod event;
 mod festival;
+mod festival_day;
 mod image;
 mod login;
 mod news;

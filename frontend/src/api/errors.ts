@@ -50,6 +50,10 @@ const messages: Record<ErrorReason, (info: ErrorInfo) => string> = {
     "写真が残っていません。外してから、もう一度追加してください。",
   [ErrorReason.BOOTH_EXISTS]: (info) =>
     `この団体には、すでに出展${quote(info.related)}があります。出展は1つの団体に1つだけです。`,
+  [ErrorReason.SESSIONS_CHANGED]: () =>
+    "確かめている間に、この日を使う出展か企画が変わりました。最新の一覧を確かめてから、もう一度保存してください。",
+  [ErrorReason.SESSIONS_OUTSIDE]: (info) =>
+    `${quote(info.related)}の時刻が、開場時間に収まりません。先に時刻を直してください。`,
   [ErrorReason.IMAGE_STORAGE_FAILED]: () =>
     "写真の保存先につながりません。時間をおいて、もう一度試してください。",
 };

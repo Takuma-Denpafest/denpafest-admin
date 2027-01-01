@@ -21,6 +21,9 @@ pub struct Festival {
     pub greeting_principal: Option<String>,
     pub status: FestivalStatus,
 
+    /// 基本情報の同時編集の検出に使う版番号。最後に変更したときの `version`
+    pub info_version: u64,
+
     /// 年度のデータを最後に変更した時刻
     pub changed_at: Timestamp,
 

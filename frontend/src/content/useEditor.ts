@@ -1,23 +1,15 @@
-import type { MessageShape } from "@bufbuild/protobuf";
+import type { DescMessage, MessageShape } from "@bufbuild/protobuf";
 import { type SubmitEvent, useState } from "react";
 import { describeError } from "@/api/errors";
 import { useUnsavedWarning } from "@/components/useUnsavedWarning";
-import type { BoothContentSchema } from "@/gen/denpafest/admin/v1/booth_pb";
-import { PublishStatus } from "@/gen/denpafest/admin/v1/content_pb";
-import type { EventContentSchema } from "@/gen/denpafest/admin/v1/event_pb";
-import type { NewsContentSchema } from "@/gen/denpafest/admin/v1/news_pb";
 import { useIsUploading } from "@/image/upload";
 import { changedFields } from "./merge";
 import { useSave, type Versioned } from "./useSave";
 
-/** 下書きと公開の状態を持つ内容 */
-export type Publishable =
-  typeof BoothContentSchema | typeof EventContentSchema | typeof NewsContentSchema;
-
 /** APIが返す、版番号の付いた内容 */
-type Response<Desc extends Publishable> = { version: bigint; content?: MessageShape<Desc> };
+type Response<Desc extends DescMessage> = { version: bigint; content?: MessageShape<Desc> };
 
-type Options<Desc extends Publishable, Form> = {
+export type EditorOptions<Desc extends DescMessage, Form> = {
   schema: Desc;
   initial: Response<Desc>;
   toForm: (content: MessageShape<Desc>) => Form;
@@ -25,10 +17,12 @@ type Options<Desc extends Publishable, Form> = {
   /** 最新の内容を読み直す */
   refetch: (options: { throwOnError: true }) => Promise<{ data?: Response<Desc> }>;
   save: (value: Versioned<Desc>) => Promise<unknown>;
+  /** ほかの人の変更とぶつかった項目を選んだ後、すぐには保存せず、画面で確かめてもらう */
+  confirmResolved?: boolean;
 };
 
 /** 開いた後にほかの人が保存しても、入力はそのまま残し、保存するときに合わせる。 */
-export function useEditor<Desc extends Publishable, Form>(options: Options<Desc, Form>) {
+export function useEditor<Desc extends DescMessage, Form>(options: EditorOptions<Desc, Form>) {
   const { schema, toForm, toContent } = options;
   const [opened, setOpened] = useState(() => versioned(options.initial));
   const [form, setForm] = useState(() => toForm(opened.content));
@@ -53,15 +47,15 @@ export function useEditor<Desc extends Publishable, Form>(options: Options<Desc,
 
   const busy = save.isPending || uploading;
   const error = save.error ? describeError(save.error) : undefined;
-  const status = opened.content.status;
 
   return {
     schema,
+    confirmResolved: options.confirmResolved,
+    opened,
     form,
     save,
     error,
     errorOf: (field: string) => (error?.field === field ? error.message : undefined),
-    isDraft: status === PublishStatus.DRAFT,
     dirty,
     uploading,
     busy,
@@ -72,26 +66,31 @@ export function useEditor<Desc extends Publishable, Form>(options: Options<Desc,
       // 直した後まで、前の保存の誤りを残さない。
       if (save.error) save.reset();
     },
-    submit(event: SubmitEvent) {
+    /** `adjust` で、押したボタンに応じて内容を変えてから保存できる。 */
+    submit(event: SubmitEvent, adjust?: (content: MessageShape<Desc>) => void) {
       event.preventDefault();
       if (busy) return;
-      const button = event.submitter as HTMLButtonElement | null;
       const content = toContent(form);
-      content.status = button?.name === "status" ? Number(button.value) : status;
+      adjust?.(content);
       setMessage("");
       save.mutate({ opened, content });
     },
     resolve(latest: Versioned<Desc>, content: MessageShape<Desc>) {
       setOpened(latest);
       setForm(toForm(content));
-      save.mutate({ opened: latest, content });
+      if (options.confirmResolved) {
+        save.reset();
+        setMessage("最新の内容と合わせました");
+      } else {
+        save.mutate({ opened: latest, content });
+      }
     },
   };
 }
 
-export type Editor<Desc extends Publishable, Form> = ReturnType<typeof useEditor<Desc, Form>>;
+export type Editor<Desc extends DescMessage, Form> = ReturnType<typeof useEditor<Desc, Form>>;
 
-function versioned<Desc extends Publishable>({ version, content }: Response<Desc>) {
+function versioned<Desc extends DescMessage>({ version, content }: Response<Desc>) {
   if (!content) throw new Error("no content");
   return { version, content };
 }

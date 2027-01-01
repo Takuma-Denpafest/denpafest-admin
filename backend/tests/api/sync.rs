@@ -164,6 +164,36 @@ async fn publishes_only_when_something_changed() {
 }
 
 #[tokio::test]
+async fn the_timetable_is_published_in_order() {
+    let (s, storage, publisher) = ready().await;
+    let body = json!({ "id": s.day });
+    let day = s
+        .admin
+        .call("FestivalDayService/GetFestivalDay", body)
+        .await
+        .ok();
+    let mut content = day["content"].clone();
+    content["timetable"] = json!([
+        { "startsAt": "16:00", "label": "閉場", "color": "#ff0000" },
+        { "startsAt": "10:00", "label": "開場", "color": "#00ff00" },
+    ]);
+    let body = json!({ "id": s.day, "version": day["version"], "content": content });
+    s.admin
+        .call("FestivalDayService/UpdateFestivalDay", body)
+        .await
+        .ok();
+    publisher.publish(None).await.unwrap().unwrap();
+    assert_eq!(
+        storage.files()["json/festival.json"]["days"][0]["timetable"],
+        json!([
+            { "starts_at": "2027-11-06T10:00:00+09:00", "label": "開場", "color": "#00ff00" },
+            { "starts_at": "2027-11-06T16:00:00+09:00", "label": "閉場", "color": "#ff0000" },
+        ])
+    );
+    s.test_db.drop().await;
+}
+
+#[tokio::test]
 async fn events_and_news_are_published() {
     let (s, storage, publisher) = ready().await;
     let app = app_with(s.db.clone(), &images(&storage.endpoint));

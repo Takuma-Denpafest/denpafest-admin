@@ -4,6 +4,7 @@ package denpafest.admin.v1;
 
 import "denpafest/admin/v1/booth.proto";
 import "denpafest/admin/v1/event.proto";
+import "denpafest/admin/v1/festival.proto";
 import "denpafest/admin/v1/festival_day.proto";
 import "denpafest/admin/v1/location.proto";
 import "denpafest/admin/v1/news.proto";
@@ -66,6 +67,7 @@ message Content {
     SyncSettings sync = 5;
     EventContent event = 6;
     NewsContent news = 7;
+    FestivalContent festival = 8;
   }
 }
 

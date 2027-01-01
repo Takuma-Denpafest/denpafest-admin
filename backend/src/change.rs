@@ -12,6 +12,7 @@ use crate::{
     entity::Entity,
     error::AppError,
     model::{AuditAction, AuditLog, EntityType, Festival, FestivalStatus},
+    opening_hours::check_day,
     proto::denpafest::admin::v1::ErrorReason,
     secret::SecretKey,
 };
@@ -24,6 +25,8 @@ pub struct Change<'a> {
     pub version: u64,
     pub secret: SecretKey,
     pub actor: Actor,
+    /// 変更した開催日。保存する前に、はみ出す時刻がないかをまとめて確かめる
+    pub changed_days: Vec<Uuid>,
 }
 
 /// 監査ログに残す、操作した人
@@ -115,6 +118,7 @@ impl<R> Authorized<R> {
             version: 0,
             secret: self.secret.clone(),
             actor,
+            changed_days: Vec::new(),
         })
     }
 
@@ -128,7 +132,10 @@ impl<R> Authorized<R> {
 }
 
 impl Change<'_> {
-    pub async fn commit(self) -> Result<(), AppError> {
+    pub async fn commit(mut self) -> Result<(), AppError> {
+        for id in std::mem::take(&mut self.changed_days) {
+            check_day(&mut self, id).await?;
+        }
         Ok(self.tx.commit().await?)
     }
 

@@ -22,6 +22,7 @@ import { FieldValue } from "@/content/FieldValue";
 import {
   type ContentField,
   festivalDayFields,
+  festivalFields,
   locationFields,
   newsFields,
   organizationFields,
@@ -40,6 +41,7 @@ import {
 import { BoothContentSchema } from "@/gen/denpafest/admin/v1/booth_pb";
 import { EventContentSchema } from "@/gen/denpafest/admin/v1/event_pb";
 import { FestivalDayContentSchema } from "@/gen/denpafest/admin/v1/festival_day_pb";
+import { FestivalContentSchema } from "@/gen/denpafest/admin/v1/festival_pb";
 import { LocationContentSchema } from "@/gen/denpafest/admin/v1/location_pb";
 import { NewsContentSchema } from "@/gen/denpafest/admin/v1/news_pb";
 import { OrganizationContentSchema } from "@/gen/denpafest/admin/v1/organization_pb";
@@ -134,6 +136,8 @@ function Changes(props: ChangesProps) {
           {...pick("festivalDay")}
         />
       );
+    case "festival":
+      return <Diff schema={FestivalContentSchema} fields={festivalFields} {...pick("festival")} />;
     case "sync":
       return <Diff schema={SyncSettingsSchema} fields={syncSettingsFields} {...pick("sync")} />;
     default:

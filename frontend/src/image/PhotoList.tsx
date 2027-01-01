@@ -1,8 +1,9 @@
-import { ArrowLeftIcon, ArrowRightIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import { Photo } from "@/image/Photo";
+import { useUndoToast } from "@/components/useUndoToast";
+import { RemovablePhoto } from "@/image/RemovablePhoto";
 import { UploadButton } from "@/image/UploadButton";
 import { UploadFailure } from "@/image/UploadFailure";
 import { MAX_IMAGES, useUpload } from "@/image/upload";
@@ -18,17 +19,30 @@ type Props = {
 /** 1件に付ける写真。先頭が代表の写真になる。 */
 export function PhotoList({ organizationId, ids, onChange, error }: Props) {
   const upload = useUpload(organizationId);
+  const showUndo = useUndoToast();
   const [tooMany, setTooMany] = useState(false);
   const move = (id: string, to: number) =>
     onChange((ids) => ids.filter((other) => other !== id).toSpliced(to, 0, id));
 
+  const remove = (id: string, index: number) => {
+    onChange((ids) => ids.filter((other) => other !== id));
+    showUndo("写真を外しました", () =>
+      onChange((ids) => (ids.includes(id) ? ids : ids.toSpliced(index, 0, id))),
+    );
+  };
+
   return (
     <>
       {ids.length > 0 && (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]">
           {ids.map((id, index) => (
             <li key={id} className="flex flex-col gap-1">
-              <Photo id={id} alt={`${index + 1}枚目の写真`} className="aspect-4/3 w-full" />
+              <RemovablePhoto
+                id={id}
+                alt={`${index + 1}枚目の写真`}
+                className="aspect-4/3 w-full"
+                onRemove={() => remove(id, index)}
+              />
               <div className="flex items-center">
                 <span className="flex-1 text-sm">{index === 0 && "代表の写真"}</span>
                 <Button
@@ -51,21 +65,14 @@ export function PhotoList({ organizationId, ids, onChange, error }: Props) {
                 >
                   <ArrowRightIcon />
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`${index + 1}枚目の写真を外す`}
-                  onClick={() => onChange((ids) => ids.filter((other) => other !== id))}
-                >
-                  <XIcon />
-                </Button>
               </div>
             </li>
           ))}
         </ul>
       )}
-      {tooMany && <FieldError>写真は{MAX_IMAGES}枚までです。</FieldError>}
+      {(tooMany || ids.length > MAX_IMAGES) && (
+        <FieldError>写真は{MAX_IMAGES}枚までです。</FieldError>
+      )}
       <UploadFailure error={upload.error} />
       {error && <FieldError>{error}</FieldError>}
       {ids.length < MAX_IMAGES && (

@@ -705,6 +705,7 @@ mod tests {
             greeting_student: None,
             greeting_principal: None,
             status,
+            info_version: 1,
             changed_at: jiff::Timestamp::UNIX_EPOCH,
             version: 1,
         };
@@ -787,6 +788,10 @@ mod tests {
                 "assignLocation",
                 "markNewsImportant",
                 "changeOrganizationType",
+                "viewFestival",
+                "editFestival",
+                "viewFestivalDay",
+                "editFestivalDay",
                 "createFestivalDay",
                 "createLocation",
                 "deleteFestivalDay",
@@ -836,7 +841,13 @@ mod tests {
         ] {
             assert_eq!(decide(action, Closed), ["locked"; 3], "{action}");
         }
-        for action in ["listOrganizations", "listBooths", "viewAuditLogs"] {
+        for action in [
+            "listOrganizations",
+            "listBooths",
+            "viewAuditLogs",
+            "viewFestival",
+            "viewFestivalDay",
+        ] {
             assert_eq!(
                 decide(action, Closed),
                 ["allow", "deny", "deny"],

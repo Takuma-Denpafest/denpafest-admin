@@ -62,6 +62,10 @@ enum ErrorReason {
   ERROR_REASON_IMAGE_STORAGE_FAILED = 28;
   // 団体にはすでに出展がある。related にその名前を入れる
   ERROR_REASON_BOOTH_EXISTS = 29;
+  // 開催日を変える間に、その日を使う出展か企画が変わった
+  ERROR_REASON_SESSIONS_CHANGED = 30;
+  // 開催日を変えると、時刻がはみ出す出展か企画がある。related にその名前を入れる
+  ERROR_REASON_SESSIONS_OUTSIDE = 31;
 }
 
 // ConnectのエラーのdetailsにAPIが必ず1つ入れる。

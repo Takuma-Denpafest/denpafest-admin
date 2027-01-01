@@ -68,7 +68,7 @@ function OrganizationList() {
           type="search"
           aria-label="団体、出展で検索"
           placeholder="団体、出展で検索"
-          className="max-w-xs"
+          className="sm:max-w-xs"
           value={q}
           onChange={(event) => search({ q: event.target.value || undefined })}
         />

@@ -65,6 +65,7 @@ async fn insert(
         edition: edition,
         name: name,
         status: FestivalStatus::Preparing,
+        info_version: 1,
         changed_at: Timestamp::now(),
     })
     .exec(&mut tx)

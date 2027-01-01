@@ -1,7 +1,7 @@
 import { useQuery } from "@connectrpc/connect-query";
-import { XIcon } from "lucide-react";
 import { v7 as uuidv7 } from "uuid";
 import type { ApiError } from "@/api/errors";
+import { Row, RowDelete, RowList } from "@/components/RowList";
 import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
@@ -39,72 +39,76 @@ export function SessionRows({ label, rows, onChange, error }: Props) {
 
   return (
     <>
-      {rows.map((row, index) => {
-        const day = days.find(({ id }) => id === row.festivalDayId);
-        const outside =
-          day &&
-          row.startsAt &&
-          row.endsAt &&
-          (row.startsAt < day.opensAt || row.endsAt > day.closesAt);
-        const failed = error?.field?.startsWith(`sessions.${index}.`) ? error : undefined;
-        return (
-          <div key={row.key} className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="w-40">
-                <SelectField
-                  id={`day-${row.key}`}
-                  label="開催日"
-                  value={row.festivalDayId}
-                  onChange={(festivalDayId) => update(row.key, { festivalDayId })}
-                  options={days.map(({ id, date }) => ({ value: id, label: formatDay(date) }))}
-                />
-              </div>
-              <div className="w-32">
-                <TextField
-                  id={`start-${row.key}`}
-                  label="開始"
-                  type="time"
-                  required
-                  min={day?.opensAt}
-                  max={day?.closesAt}
-                  aria-invalid={!!outside && row.startsAt < day.opensAt}
-                  value={row.startsAt}
-                  onChange={(startsAt) => update(row.key, { startsAt })}
-                />
-              </div>
-              <div className="w-32">
-                <TextField
-                  id={`end-${row.key}`}
-                  label="終了"
-                  type="time"
-                  required
-                  min={day?.opensAt}
-                  max={day?.closesAt}
-                  aria-invalid={outside ? row.endsAt > day.closesAt : !!failed}
-                  value={row.endsAt}
-                  onChange={(endsAt) => update(row.key, { endsAt })}
-                />
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`${index + 1}件目の${label}を削除`}
-                onClick={() => onChange(rows.filter((other) => other !== row))}
+      {rows.length > 0 && (
+        <RowList>
+          {rows.map((row, index) => {
+            const day = days.find(({ id }) => id === row.festivalDayId);
+            const outside =
+              day &&
+              row.startsAt &&
+              row.endsAt &&
+              (row.startsAt < day.opensAt || row.endsAt > day.closesAt);
+            const failed = error?.field?.startsWith(`sessions.${index}.`) ? error : undefined;
+            return (
+              <Row
+                key={row.key}
+                title={`${index + 1}件目`}
+                actions={
+                  <RowDelete
+                    label={`${index + 1}件目の${label}を削除`}
+                    onClick={() => onChange(rows.filter((other) => other !== row))}
+                  />
+                }
               >
-                <XIcon />
-              </Button>
-            </div>
-            {outside ? (
-              <FieldError>
-                開場時間（{day.opensAt}〜{day.closesAt}）の中にしてください。
-              </FieldError>
-            ) : (
-              failed && <FieldError>{failed.message}</FieldError>
-            )}
-          </div>
-        );
-      })}
+                <div className="w-full @2xl:w-40">
+                  <SelectField
+                    id={`day-${row.key}`}
+                    label="開催日"
+                    value={row.festivalDayId}
+                    onChange={(festivalDayId) => update(row.key, { festivalDayId })}
+                    options={days.map(({ id, date }) => ({ value: id, label: formatDay(date) }))}
+                  />
+                </div>
+                <div className="min-w-0 flex-1 @2xl:w-32 @2xl:flex-none">
+                  <TextField
+                    id={`start-${row.key}`}
+                    label="開始"
+                    type="time"
+                    required
+                    min={day?.opensAt}
+                    max={day?.closesAt}
+                    aria-invalid={!!outside && row.startsAt < day.opensAt}
+                    value={row.startsAt}
+                    onChange={(startsAt) => update(row.key, { startsAt })}
+                  />
+                </div>
+                <div className="min-w-0 flex-1 @2xl:w-32 @2xl:flex-none">
+                  <TextField
+                    id={`end-${row.key}`}
+                    label="終了"
+                    type="time"
+                    required
+                    min={day?.opensAt}
+                    max={day?.closesAt}
+                    aria-invalid={outside ? row.endsAt > day.closesAt : !!failed}
+                    value={row.endsAt}
+                    onChange={(endsAt) => update(row.key, { endsAt })}
+                  />
+                </div>
+                {outside ? (
+                  <FieldError className="w-full @2xl:order-2">
+                    開場時間（{day.opensAt}〜{day.closesAt}）の中にしてください。
+                  </FieldError>
+                ) : (
+                  failed && (
+                    <FieldError className="w-full @2xl:order-2">{failed.message}</FieldError>
+                  )
+                )}
+              </Row>
+            );
+          })}
+        </RowList>
+      )}
       {error?.field === "sessions" && (
         <FieldError>公開するには、{label}を1つ以上入れてください。</FieldError>
       )}

@@ -1,10 +1,10 @@
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { useState } from "react";
 import { v7 as uuidv7 } from "uuid";
 import { useSession } from "@/auth/session";
-import { ConfirmButton } from "@/components/ConfirmButton";
 import { FormDialog } from "@/components/FormDialog";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
@@ -38,60 +38,90 @@ function DayList() {
         <p>開催日はまだありません。追加すると、出展の営業時間を入力できます。</p>
       )}
       {items.length > 0 && (
-        <Panel>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>日付</TableHead>
-                <TableHead className="w-full">開場時間</TableHead>
-                {canEdit && (
-                  <TableHead>
-                    <span className="sr-only">操作</span>
-                  </TableHead>
-                )}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => (
-                <DayRow key={item.id} item={item} canEdit={canEdit} />
-              ))}
-            </TableBody>
-          </Table>
-        </Panel>
+        <>
+          <Panel>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>日付</TableHead>
+                  <TableHead className="w-full">開場時間</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => (
+                  <DayRow key={item.id} item={item} />
+                ))}
+              </TableBody>
+            </Table>
+          </Panel>
+          <section className="flex flex-col gap-4">
+            <h2 className="text-lg font-semibold">タイムテーブル</h2>
+            <Panel>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>日付</TableHead>
+                    <TableHead className="w-full">件数</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((item) => (
+                    <TimetableRow key={item.id} item={item} />
+                  ))}
+                </TableBody>
+              </Table>
+            </Panel>
+          </section>
+        </>
       )}
     </>
   );
 }
 
-function DayRow({ item, canEdit }: { item: ListFestivalDaysResponse_Item; canEdit?: boolean }) {
-  const client = useQueryClient();
-  const remove = useMutation(FestivalDayService.method.deleteFestivalDay, {
-    onSettled: () => client.invalidateQueries(),
-  });
-  const { id, version, content } = item;
+type RowProps = { item: ListFestivalDaysResponse_Item };
+
+function DayRow({ item: { id, content } }: RowProps) {
   if (!content) return null;
-  const day = formatDay(content.date);
   return (
-    <TableRow>
-      <TableCell className="whitespace-nowrap">{day}</TableCell>
+    <TableRow className="relative">
+      <TableCell>
+        <DayLink id={id} date={content.date} />
+      </TableCell>
       <TableCell className="tabular-nums">
         {content.opensAt}〜{content.closesAt}
       </TableCell>
-      {canEdit && (
-        <TableCell>
-          <ConfirmButton
-            variant="ghost"
-            label={`${day}を削除`}
-            title={`${day}を開催日から削除しますか？`}
-            description="監査ログから元に戻せます。"
-            action="削除"
-            onConfirm={() => remove.mutateAsync({ id, version })}
-          >
-            削除
-          </ConfirmButton>
-        </TableCell>
-      )}
     </TableRow>
+  );
+}
+
+/** 中身は見せず、入力した件数だけを示す。押すとその日のタイムテーブルが開く。 */
+function TimetableRow({ item: { id, content } }: RowProps) {
+  if (!content) return null;
+  const count = content.timetable.length;
+  return (
+    <TableRow className="relative">
+      <TableCell>
+        <DayLink id={id} date={content.date} tab="timetable" />
+      </TableCell>
+      <TableCell className={cn("tabular-nums", count === 0 && "text-warning")}>
+        {count > 0 ? `${count}件` : "未入力"}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+/** 行のどこを押しても開くリンク */
+function DayLink({ id, date, tab }: { id: string; date: string; tab?: "timetable" }) {
+  return (
+    <Link
+      from={Route.fullPath}
+      to="/$year/days/$id"
+      params={(prev) => ({ ...prev, id })}
+      search={{ tab }}
+      className="font-medium underline decoration-border underline-offset-4 after:absolute after:inset-0"
+    >
+      {formatDay(date)}
+    </Link>
   );
 }
 

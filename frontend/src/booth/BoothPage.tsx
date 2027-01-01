@@ -8,7 +8,7 @@ import { ContentView, useBoothFields } from "@/content/fields";
 import { LocationField } from "@/content/LocationField";
 import { PublishForm } from "@/content/PublishForm";
 import { SessionRows } from "@/content/SessionRows";
-import { useEditor } from "@/content/useEditor";
+import { usePublishEditor } from "@/content/usePublishEditor";
 import {
   BoothContentSchema,
   BoothService,
@@ -62,7 +62,7 @@ export function BoothPage({ id, onDeleted }: Props) {
 function Editor({ id, booth }: { id: string; booth: GetBoothResponse }) {
   const { refetch } = useQuery(BoothService.method.getBooth, { id }, { enabled: false });
   const update = useMutation(BoothService.method.updateBooth);
-  const editor = useEditor({
+  const editor = usePublishEditor({
     schema: BoothContentSchema,
     initial: booth,
     toForm,

@@ -11,7 +11,7 @@ import { ContentHeader } from "@/content/ContentHeader";
 import { formatDateTime } from "@/content/dates";
 import { ContentView, newsFields } from "@/content/fields";
 import { PublishForm } from "@/content/PublishForm";
-import { useEditor } from "@/content/useEditor";
+import { usePublishEditor } from "@/content/usePublishEditor";
 import {
   type GetNewsResponse,
   type NewsContent,
@@ -72,7 +72,7 @@ const toContent = ({ $unknown: _, ...form }: NewsContent) => create(NewsContentS
 function Editor({ id, news }: { id: string; news: GetNewsResponse }) {
   const { refetch } = useQuery(NewsService.method.getNews, { id }, { enabled: false });
   const update = useMutation(NewsService.method.updateNews);
-  const editor = useEditor({
+  const editor = usePublishEditor({
     schema: NewsContentSchema,
     initial: news,
     toForm,

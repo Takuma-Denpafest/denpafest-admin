@@ -19,6 +19,8 @@ import type { MergeConflict, Versioned } from "./useSave";
 type Props<Desc extends DescMessage> = {
   schema: Desc;
   fields: ContentField<MessageShape<Desc>>[];
+  /** 選んだ後に押すボタンの文言 */
+  action: string;
   onResolve: (latest: Versioned<Desc>, content: MessageShape<Desc>) => void;
   onCancel: () => void;
 };
@@ -38,7 +40,7 @@ export function ConflictDialog<Desc extends DescMessage>(
 }
 
 function Choices<Desc extends DescMessage>(props: Props<Desc> & { conflict: MergeConflict<Desc> }) {
-  const { schema, conflict, fields, onResolve, onCancel } = props;
+  const { schema, conflict, fields, action, onResolve, onCancel } = props;
   const { latest, merged, mine, conflicts } = conflict;
   const [choices, setChoices] = useState<Record<string, "mine" | "theirs">>({});
   const id = useId();
@@ -97,7 +99,7 @@ function Choices<Desc extends DescMessage>(props: Props<Desc> & { conflict: Merg
             onResolve(latest, take(schema, merged, mine, kept));
           }}
         >
-          選んだ内容で保存
+          {action}
         </Button>
       </DialogFooter>
     </>

@@ -7,6 +7,7 @@ import {
   type FestivalDayContent,
   FestivalDayService,
 } from "@/gen/denpafest/admin/v1/festival_day_pb";
+import type { FestivalContent } from "@/gen/denpafest/admin/v1/festival_pb";
 import { type LocationContent, LocationService } from "@/gen/denpafest/admin/v1/location_pb";
 import type { NewsContent } from "@/gen/denpafest/admin/v1/news_pb";
 import type { OrganizationContent } from "@/gen/denpafest/admin/v1/organization_pb";
@@ -38,6 +39,49 @@ export const festivalDayFields: ContentField<FestivalDayContent>[] = [
   { key: "date", label: "日付", text: ({ date }) => formatDay(date) },
   { key: "opensAt", label: "開場", text: ({ opensAt }) => opensAt },
   { key: "closesAt", label: "閉場", text: ({ closesAt }) => closesAt },
+  {
+    key: "timetable",
+    label: "タイムテーブル",
+    className: "flex flex-col gap-1",
+    items: ({ timetable }) =>
+      timetable.map(({ startsAt, label, color }) => ({
+        key: JSON.stringify([startsAt, label, color]),
+        node: (
+          <span className="flex items-center gap-2">
+            <span
+              role="img"
+              aria-label={`色 ${color}`}
+              title={color}
+              className="size-4 shrink-0 rounded-sm border"
+              style={{ backgroundColor: color }}
+            />
+            <span className="tabular-nums">{startsAt}</span>
+            <span className="min-w-0 wrap-anywhere">{label}</span>
+          </span>
+        ),
+      })),
+  },
+];
+
+export const festivalFields: ContentField<FestivalContent>[] = [
+  { key: "edition", label: "第何回", text: ({ edition }) => `第${edition}回` },
+  { key: "name", label: "名称", text: ({ name }) => name },
+  { key: "theme", label: "テーマ", text: ({ theme }) => theme },
+  {
+    key: "themeDescription",
+    label: "テーマの説明",
+    text: ({ themeDescription }) => themeDescription,
+  },
+  {
+    key: "greetingStudent",
+    label: "学生代表の挨拶",
+    text: ({ greetingStudent }) => greetingStudent,
+  },
+  {
+    key: "greetingPrincipal",
+    label: "校長の挨拶",
+    text: ({ greetingPrincipal }) => greetingPrincipal,
+  },
 ];
 
 export const organizationFields: ContentField<OrganizationContent>[] = [

@@ -10,7 +10,7 @@ import { LocationField } from "@/content/LocationField";
 import { PublishForm } from "@/content/PublishForm";
 import { SessionRows } from "@/content/SessionRows";
 import { fromRows, type SessionRow, toRows } from "@/content/sessions";
-import { useEditor } from "@/content/useEditor";
+import { usePublishEditor } from "@/content/usePublishEditor";
 import {
   type EventContent,
   EventContentSchema,
@@ -82,7 +82,7 @@ function toContent(form: EventForm) {
 function Editor({ id, event }: { id: string; event: GetEventResponse }) {
   const { refetch } = useQuery(EventService.method.getEvent, { id }, { enabled: false });
   const update = useMutation(EventService.method.updateEvent);
-  const editor = useEditor({
+  const editor = usePublishEditor({
     schema: EventContentSchema,
     initial: event,
     toForm,

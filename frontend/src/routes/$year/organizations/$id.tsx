@@ -3,13 +3,11 @@ import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { type SubmitEvent, useRef, useState } from "react";
-import { describeError } from "@/api/errors";
+import { useRef, useState } from "react";
 import { useSession } from "@/auth/session";
 import { NewBooth } from "@/booth/NewBooth";
 import { BackLink } from "@/components/BackLink";
 import { ConfirmButton } from "@/components/ConfirmButton";
-import { ErrorAlert } from "@/components/ErrorAlert";
 import { FormSection } from "@/components/FormSection";
 import { PageHeader } from "@/components/PageHeader";
 import { QueryStatus } from "@/components/QueryStatus";
@@ -17,11 +15,9 @@ import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { useUnsavedWarning } from "@/components/useUnsavedWarning";
-import { ConflictDialog } from "@/content/ConflictDialog";
+import { EditorForm } from "@/content/EditorForm";
 import { ContentView, organizationFields } from "@/content/fields";
-import { changedFields } from "@/content/merge";
-import { useSave, type Versioned } from "@/content/useSave";
+import { useEditor } from "@/content/useEditor";
 import { PublishStatus } from "@/gen/denpafest/admin/v1/content_pb";
 import { CredentialService } from "@/gen/denpafest/admin/v1/credential_pb";
 import {
@@ -96,43 +92,24 @@ function OrganizationPage({ organization }: { organization: GetOrganizationRespo
 
 function Editor({ organization }: { organization: GetOrganizationResponse }) {
   const { id } = Route.useParams();
-  const [opened, setOpened] = useState(() => versioned(organization));
-  const [content, setContent] = useState(opened.content);
-  const [message, setMessage] = useState("");
-  const query = useQuery(OrganizationService.method.getOrganization, { id }, { enabled: false });
+  const { refetch } = useQuery(
+    OrganizationService.method.getOrganization,
+    { id },
+    { enabled: false },
+  );
   const update = useMutation(OrganizationService.method.updateOrganization);
-  const save = useSave({
+  const editor = useEditor({
     schema: OrganizationContentSchema,
-    load: async () => {
-      const { data } = await query.refetch({ throwOnError: true });
-      if (!data) throw new Error("no data");
-      return versioned(data);
-    },
+    initial: organization,
+    toForm: ({ name, type }) => ({ name, type }),
+    toContent: (form) => create(OrganizationContentSchema, form),
+    refetch,
     save: (value) => update.mutateAsync({ id, ...value }),
-    onSaved: (saved, withOthers) => {
-      setOpened(saved);
-      setContent(saved.content);
-      setMessage(withOthers ? "ほかの人の変更と合わせて保存しました" : "保存しました");
-    },
   });
-  const dirty = changedFields(OrganizationContentSchema, opened.content, content).length > 0;
-  useUnsavedWarning(dirty);
-
-  const error = save.error ? describeError(save.error) : undefined;
-
-  function change(part: Partial<typeof content>) {
-    setContent(create(OrganizationContentSchema, { ...content, ...part }));
-    setMessage("");
-    if (save.error) save.reset();
-  }
-
-  function submit(event: SubmitEvent) {
-    event.preventDefault();
-    if (!save.isPending) save.mutate({ opened, content });
-  }
+  const { form, change, errorOf } = editor;
 
   return (
-    <form onSubmit={submit}>
+    <EditorForm editor={editor} fields={organizationFields}>
       <FormSection title="団体の情報">
         <div className="flex max-w-md flex-col gap-4">
           <TextField
@@ -141,59 +118,29 @@ function Editor({ organization }: { organization: GetOrganizationResponse }) {
             required
             maxLength={100}
             autoComplete="off"
-            value={content.name}
+            value={form.name}
             onChange={(name) => change({ name })}
-            error={error?.field === "name" ? error.message : undefined}
+            error={errorOf("name")}
           />
           {organization.canChangeType ? (
             <SelectField
               id="type"
               label="種類"
-              value={content.type}
+              value={form.type}
               onChange={(type) => change({ type: Number(type) })}
-              error={error?.field === "type" ? error.message : undefined}
+              error={errorOf("type")}
               options={organizationTypes.map((type) => ({
                 value: String(type),
                 label: organizationTypeLabels[type],
               }))}
             />
           ) : (
-            <TextField
-              id="type"
-              label="種類"
-              disabled
-              value={organizationTypeLabels[content.type]}
-            />
+            <TextField id="type" label="種類" disabled value={organizationTypeLabels[form.type]} />
           )}
         </div>
-        {error && !error.field && !error.notLoggedIn && <ErrorAlert error={save.error} />}
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={save.isPending || !dirty}>
-            保存
-          </Button>
-          <span role="status" className="text-sm text-muted-foreground">
-            {dirty ? "保存していない変更があります" : message}
-          </span>
-        </div>
       </FormSection>
-      <ConflictDialog
-        schema={OrganizationContentSchema}
-        conflict={save.conflict}
-        fields={organizationFields}
-        onResolve={(latest, resolved) => {
-          setOpened(latest);
-          setContent(resolved);
-          save.mutate({ opened: latest, content: resolved });
-        }}
-        onCancel={save.reset}
-      />
-    </form>
+    </EditorForm>
   );
-}
-
-function versioned(response: GetOrganizationResponse): Versioned<typeof OrganizationContentSchema> {
-  if (!response.content) throw new Error("no content");
-  return { version: response.version, content: response.content };
 }
 
 function DeleteOrganization(props: { id: string; name: string; version: bigint }) {

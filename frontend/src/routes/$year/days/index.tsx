@@ -1,10 +1,9 @@
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { v7 as uuidv7 } from "uuid";
 import { useSession } from "@/auth/session";
-import { ConfirmButton } from "@/components/ConfirmButton";
 import { FormDialog } from "@/components/FormDialog";
 import { PageHeader } from "@/components/PageHeader";
 import { Panel } from "@/components/Panel";
@@ -44,16 +43,11 @@ function DayList() {
               <TableRow>
                 <TableHead>日付</TableHead>
                 <TableHead className="w-full">開場時間</TableHead>
-                {canEdit && (
-                  <TableHead>
-                    <span className="sr-only">操作</span>
-                  </TableHead>
-                )}
               </TableRow>
             </TableHeader>
             <TableBody>
               {items.map((item) => (
-                <DayRow key={item.id} item={item} canEdit={canEdit} />
+                <DayRow key={item.id} item={item} />
               ))}
             </TableBody>
           </Table>
@@ -63,34 +57,23 @@ function DayList() {
   );
 }
 
-function DayRow({ item, canEdit }: { item: ListFestivalDaysResponse_Item; canEdit?: boolean }) {
-  const client = useQueryClient();
-  const remove = useMutation(FestivalDayService.method.deleteFestivalDay, {
-    onSettled: () => client.invalidateQueries(),
-  });
-  const { id, version, content } = item;
+function DayRow({ item: { id, content } }: { item: ListFestivalDaysResponse_Item }) {
   if (!content) return null;
-  const day = formatDay(content.date);
   return (
-    <TableRow>
-      <TableCell className="whitespace-nowrap">{day}</TableCell>
+    <TableRow className="relative">
+      <TableCell>
+        <Link
+          from={Route.fullPath}
+          to="/$year/days/$id"
+          params={(prev) => ({ ...prev, id })}
+          className="font-medium underline decoration-border underline-offset-4 after:absolute after:inset-0"
+        >
+          {formatDay(content.date)}
+        </Link>
+      </TableCell>
       <TableCell className="tabular-nums">
         {content.opensAt}〜{content.closesAt}
       </TableCell>
-      {canEdit && (
-        <TableCell>
-          <ConfirmButton
-            variant="ghost"
-            label={`${day}を削除`}
-            title={`${day}を開催日から削除しますか？`}
-            description="監査ログから元に戻せます。"
-            action="削除"
-            onConfirm={() => remove.mutateAsync({ id, version })}
-          >
-            削除
-          </ConfirmButton>
-        </TableCell>
-      )}
     </TableRow>
   );
 }

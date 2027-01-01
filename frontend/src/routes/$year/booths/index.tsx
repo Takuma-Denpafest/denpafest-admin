@@ -98,9 +98,9 @@ function BoothList() {
             <TableHeader>
               <TableRow>
                 <TableHead>出展</TableHead>
-                <TableHead className="max-sm:hidden">団体</TableHead>
-                <TableHead className="w-1/5 max-sm:hidden">場所</TableHead>
-                <TableHead className="w-24 sm:w-48">状態</TableHead>
+                <TableHead className="@max-lg:hidden">団体</TableHead>
+                <TableHead className="w-1/5 @max-2xl:hidden">場所</TableHead>
+                <TableHead className="w-24 @md:w-48">状態</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -116,10 +116,10 @@ function BoothList() {
                       {booth.name}
                     </Link>
                   </TableCell>
-                  <TableCell className="truncate max-sm:hidden" title={booth.organizationName}>
+                  <TableCell className="truncate @max-lg:hidden" title={booth.organizationName}>
                     {booth.organizationName}
                   </TableCell>
-                  <TableCell className="truncate max-sm:hidden" title={booth.locationName}>
+                  <TableCell className="truncate @max-2xl:hidden" title={booth.locationName}>
                     {booth.locationName || <span className="text-muted-foreground">未定</span>}
                   </TableCell>
                   <TableCell>

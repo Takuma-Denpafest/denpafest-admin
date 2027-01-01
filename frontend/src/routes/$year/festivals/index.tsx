@@ -31,11 +31,11 @@ function FestivalList() {
         <Table className="table-fixed">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-24">開催年</TableHead>
+              <TableHead className="w-20 @md:w-24">開催年</TableHead>
               <TableHead>名称</TableHead>
-              <TableHead className="w-28">状態</TableHead>
+              <TableHead className="w-28 @max-md:hidden">状態</TableHead>
               {session?.canCreateFestival && (
-                <TableHead className="w-32">
+                <TableHead className="w-28 @md:w-32">
                   <span className="sr-only">操作</span>
                 </TableHead>
               )}
@@ -55,8 +55,11 @@ function FestivalList() {
                     >
                       {name}
                     </Link>
+                    <p className="text-muted-foreground @md:hidden">
+                      {festivalStatusLabels[status]}
+                    </p>
                   </TableCell>
-                  <TableCell>{festivalStatusLabels[status]}</TableCell>
+                  <TableCell className="@max-md:hidden">{festivalStatusLabels[status]}</TableCell>
                   {session.canCreateFestival && (
                     <TableCell className="text-right">
                       {status === FestivalStatus.PREPARING && (

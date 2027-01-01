@@ -55,26 +55,26 @@ function History() {
           <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-44 max-sm:w-32">日時</TableHead>
-                <TableHead className="w-44 max-sm:hidden">操作した団体</TableHead>
-                <TableHead className="w-44 max-md:hidden">同期先</TableHead>
+                <TableHead className="w-44 @max-md:w-32">日時</TableHead>
+                <TableHead className="w-44 @max-xl:hidden">操作した団体</TableHead>
+                <TableHead className="w-44 @max-3xl:hidden">同期先</TableHead>
                 <TableHead>結果</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {items.map((item) => (
                 <TableRow key={item.id} className="align-top">
-                  <TableCell className="align-top tabular-nums max-sm:whitespace-normal">
+                  <TableCell className="align-top tabular-nums @max-md:whitespace-normal">
                     {formatTimestamp(item.finishedAt ?? item.startedAt)}
                   </TableCell>
                   <TableCell
-                    className="truncate align-top max-sm:hidden"
+                    className="truncate align-top @max-xl:hidden"
                     title={item.organizationName}
                   >
                     {item.organizationName || <span className="text-muted-foreground">自動</span>}
                   </TableCell>
                   <TableCell
-                    className="truncate align-top max-md:hidden"
+                    className="truncate align-top @max-3xl:hidden"
                     title={`${item.endpoint} ${item.bucket}`}
                   >
                     {item.bucket}

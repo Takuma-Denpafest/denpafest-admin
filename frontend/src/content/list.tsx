@@ -84,12 +84,12 @@ type StatusProps = {
 
 export function StatusCell({ status, liveState, missing }: StatusProps) {
   if (status !== PublishStatus.DRAFT) {
-    return <span className="max-sm:whitespace-normal">{liveStateLabels[liveState]}</span>;
+    return <span className="@max-md:whitespace-normal">{liveStateLabels[liveState]}</span>;
   }
   return (
     <div className="flex items-center gap-2">
       <Badge variant="outline">下書き</Badge>
-      {missing && <span className="text-sm text-muted-foreground max-sm:hidden">{missing}</span>}
+      {missing && <span className="text-sm text-muted-foreground @max-md:hidden">{missing}</span>}
     </div>
   );
 }

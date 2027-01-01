@@ -125,7 +125,7 @@ function AuditLogList() {
             ))}
           </NativeSelect>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex max-w-full items-center gap-2">
           <Input
             type="date"
             aria-label="この日から"
@@ -157,9 +157,9 @@ function AuditLogList() {
           <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-44 max-sm:w-32">日時</TableHead>
+                <TableHead className="w-44 @max-md:w-32">日時</TableHead>
                 <TableHead>操作</TableHead>
-                <TableHead className="w-1/4 max-sm:hidden">操作した団体</TableHead>
+                <TableHead className="w-1/4 @max-xl:hidden">操作した団体</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -167,10 +167,10 @@ function AuditLogList() {
                 const text = describeLog(log);
                 return (
                   <TableRow key={log.id} className="relative">
-                    <TableCell className="tabular-nums max-sm:whitespace-normal">
+                    <TableCell className="tabular-nums @max-md:whitespace-normal">
                       {log.occurredAt && formatDateTime(timestampDate(log.occurredAt))}
                     </TableCell>
-                    <TableCell className="truncate max-sm:whitespace-normal" title={text}>
+                    <TableCell className="truncate @max-md:whitespace-normal" title={text}>
                       <Link
                         from={Route.fullPath}
                         to="/$year/audit/$id"
@@ -180,7 +180,7 @@ function AuditLogList() {
                         {text}
                       </Link>
                     </TableCell>
-                    <TableCell className="truncate max-sm:hidden" title={log.organizationName}>
+                    <TableCell className="truncate @max-xl:hidden" title={log.organizationName}>
                       {log.organizationName || (
                         <span className="text-muted-foreground">サーバー</span>
                       )}

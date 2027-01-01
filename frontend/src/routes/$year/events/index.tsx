@@ -59,10 +59,10 @@ function EventList() {
             <TableHeader>
               <TableRow>
                 <TableHead>企画</TableHead>
-                {isAdmin && <TableHead className="w-1/5 max-md:hidden">団体</TableHead>}
-                <TableHead className="w-60 max-sm:hidden">日程</TableHead>
-                <TableHead className="w-1/6 max-lg:hidden">場所</TableHead>
-                <TableHead className="w-24 sm:w-44">状態</TableHead>
+                {isAdmin && <TableHead className="w-1/5 @max-3xl:hidden">団体</TableHead>}
+                <TableHead className="w-60 @max-xl:hidden">日程</TableHead>
+                <TableHead className="w-1/6 @max-4xl:hidden">場所</TableHead>
+                <TableHead className="w-24 @md:w-44">状態</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -79,11 +79,11 @@ function EventList() {
                     </Link>
                   </TableCell>
                   {isAdmin && (
-                    <TableCell className="truncate max-md:hidden" title={event.organizationName}>
+                    <TableCell className="truncate @max-3xl:hidden" title={event.organizationName}>
                       {event.organizationName}
                     </TableCell>
                   )}
-                  <TableCell className="truncate tabular-nums max-sm:hidden">
+                  <TableCell className="truncate tabular-nums @max-xl:hidden">
                     {first ? (
                       <>
                         {dayName(first.festivalDayId)} {first.startsAt}
@@ -95,7 +95,7 @@ function EventList() {
                       <span className="text-muted-foreground">未定</span>
                     )}
                   </TableCell>
-                  <TableCell className="truncate max-lg:hidden" title={event.locationName}>
+                  <TableCell className="truncate @max-4xl:hidden" title={event.locationName}>
                     {event.locationName || <span className="text-muted-foreground">未定</span>}
                   </TableCell>
                   <TableCell>

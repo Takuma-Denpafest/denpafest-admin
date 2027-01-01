@@ -63,9 +63,9 @@ function NewsList() {
             <TableHeader>
               <TableRow>
                 <TableHead>見出し</TableHead>
-                {isAdmin && <TableHead className="w-1/5 max-md:hidden">団体</TableHead>}
-                <TableHead className="w-44 max-sm:hidden">作成日時</TableHead>
-                <TableHead className="w-24 sm:w-44">状態</TableHead>
+                {isAdmin && <TableHead className="w-1/5 @max-2xl:hidden">団体</TableHead>}
+                <TableHead className="w-44 @max-xl:hidden">作成日時</TableHead>
+                <TableHead className="w-24 @md:w-44">状態</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -85,11 +85,11 @@ function NewsList() {
                     </div>
                   </TableCell>
                   {isAdmin && (
-                    <TableCell className="truncate max-md:hidden" title={news.organizationName}>
+                    <TableCell className="truncate @max-2xl:hidden" title={news.organizationName}>
                       {news.organizationName}
                     </TableCell>
                   )}
-                  <TableCell className="tabular-nums max-sm:hidden">
+                  <TableCell className="tabular-nums @max-xl:hidden">
                     {news.createdAt && formatDateTime(timestampDate(news.createdAt))}
                   </TableCell>
                   <TableCell>

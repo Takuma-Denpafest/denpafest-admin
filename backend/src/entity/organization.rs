@@ -6,7 +6,9 @@ use crate::{
     change::Change,
     credential,
     error::AppError,
-    model::{Booth, Credential, EntityType, LoginSession, Organization, OrganizationType},
+    model::{
+        Booth, Credential, EntityType, Event, LoginSession, News, Organization, OrganizationType,
+    },
     proto::denpafest::admin::v1::ErrorReason,
 };
 
@@ -33,6 +35,10 @@ impl Entity for OrganizationContent {
         Ok(organization.map(|organization| (organization.version, (&organization).into())))
     }
 
+    fn keep_restricted(&mut self, current: &Self) {
+        self.org_type = current.org_type;
+    }
+
     async fn check(&self, change: &mut Change<'_>, id: Uuid) -> Result<(), AppError> {
         check_name("name", &self.name)?;
         // 実行委員会は年度に1つで、年度と一緒に作る。ほかの団体との間で種類は変えられない。
@@ -42,8 +48,12 @@ impl Entity for OrganizationContent {
             return Err(AppError::invalid("type", ErrorReason::InvalidValue));
         }
         if self.org_type == OrganizationType::NoBooth {
-            let used_by = self.used_by(change, id).await?;
-            if !used_by.is_empty() {
+            let booth = Booth::filter_by_organization_id(id)
+                .first()
+                .exec(&mut change.tx)
+                .await?;
+            if let Some(booth) = booth {
+                let used_by = vec![booth.name];
                 return Err(AppError::InUse { used_by });
             }
         }
@@ -82,7 +92,18 @@ impl Entity for OrganizationContent {
             .first()
             .exec(&mut change.tx)
             .await?;
-        Ok(booth.into_iter().map(|booth| booth.name).collect())
+        let events = Event::filter_by_organization_id(id)
+            .exec(&mut change.tx)
+            .await?;
+        let news = News::filter_by_organization_id(id)
+            .exec(&mut change.tx)
+            .await?;
+        let booth = booth.into_iter().map(|booth| booth.name);
+        let events = events.into_iter().map(|event| event.title);
+        Ok(booth
+            .chain(events)
+            .chain(news.into_iter().map(|news| news.title))
+            .collect())
     }
 
     async fn remove(&self, change: &mut Change<'_>, id: Uuid) -> Result<(), AppError> {

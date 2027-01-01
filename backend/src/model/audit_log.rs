@@ -4,7 +4,7 @@ use uuid::Uuid;
 /// 監査ログ。追記だけで、書き換えも削除もしない。
 ///
 /// 多くの種類のデータを指すので、対象は種類とIDで記録する。
-#[derive(Debug, toasty::Model)]
+#[derive(Debug, Clone, toasty::Model)]
 pub struct AuditLog {
     /// UUIDv7なので、IDの順が記録した順になる
     #[key]
@@ -54,4 +54,6 @@ pub enum EntityType {
     Location,
     Booth,
     Sync,
+    Event,
+    News,
 }

@@ -46,5 +46,6 @@ message GetSessionResponse {
   bool can_create_festival = 5;
   // 開催日と場所を変えられるか
   bool can_edit_festival = 6;
+  // 年度のすべての監査ログを見られるか。見られない人も、自分の団体の記録は見られる
   bool can_view_audit_logs = 7;
 }

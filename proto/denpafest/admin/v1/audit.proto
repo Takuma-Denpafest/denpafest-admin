@@ -3,8 +3,10 @@ syntax = "proto3";
 package denpafest.admin.v1;
 
 import "denpafest/admin/v1/booth.proto";
+import "denpafest/admin/v1/event.proto";
 import "denpafest/admin/v1/festival_day.proto";
 import "denpafest/admin/v1/location.proto";
+import "denpafest/admin/v1/news.proto";
 import "denpafest/admin/v1/options.proto";
 import "denpafest/admin/v1/organization.proto";
 import "denpafest/admin/v1/sync.proto";
@@ -12,7 +14,7 @@ import "google/protobuf/timestamp.proto";
 
 // 監査ログと巻き戻し
 service AuditService {
-  // 新しい順に返す。
+  // 新しい順に返す。団体は、organization_id に自分の団体を指定する。
   rpc ListAuditLogs(ListAuditLogsRequest) returns (ListAuditLogsResponse) {
     option (access).action = "viewAuditLogs";
   }
@@ -20,7 +22,7 @@ service AuditService {
   rpc GetAuditLog(GetAuditLogRequest) returns (GetAuditLogResponse) {
     option (access).action = "viewAuditLogs";
   }
-  // 対象を、選んだ変更の直前の内容に戻す。削除したものは同じIDで復元する。
+  // 対象を、GetAuditLog の restored の内容に戻す。削除したものは同じIDで復元する。
   rpc Restore(RestoreRequest) returns (RestoreResponse) {
     option (access).action = "restore";
   }
@@ -51,6 +53,8 @@ enum EntityType {
   ENTITY_TYPE_BOOTH = 5;
   // 公開JSONの同期
   ENTITY_TYPE_SYNC = 6;
+  ENTITY_TYPE_EVENT = 7;
+  ENTITY_TYPE_NEWS = 8;
 }
 
 message Content {
@@ -60,6 +64,8 @@ message Content {
     LocationContent location = 3;
     BoothContent booth = 4;
     SyncSettings sync = 5;
+    EventContent event = 6;
+    NewsContent news = 7;
   }
 }
 
@@ -108,8 +114,9 @@ message GetAuditLogResponse {
   Content current = 4;
   // 今の版番号。削除済みなら0
   uint64 current_version = 5;
-  // この変更の前に戻せるか
-  bool can_restore = 6;
+  // この変更の前に戻した後の内容。戻せないなら空
+  // 変える権限のない項目は、今のままにしてある。
+  Content restored = 6;
 }
 
 message RestoreRequest {

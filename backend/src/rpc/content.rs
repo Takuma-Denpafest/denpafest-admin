@@ -1,12 +1,13 @@
 //! 保存する内容と、APIの型の変換
 
 use jiff::civil::{Date, Time};
+use uuid::Uuid;
 
 use super::parse_id;
 use crate::{
     entity::{
-        BoothContent, FestivalDayContent, LocationContent, MenuItemContent, OrganizationContent,
-        SessionContent, optional,
+        BoothContent, EventContent, FestivalDayContent, LocationContent, MenuItemContent,
+        NewsContent, OrganizationContent, SessionContent, optional,
     },
     error::AppError,
     model::{OrganizationType, PublishStatus},
@@ -75,26 +76,40 @@ pub fn organization_type(
     Err(AppError::invalid("type", reason))
 }
 
+fn publish_status(value: Option<pb::PublishStatus>) -> Result<PublishStatus, AppError> {
+    match value {
+        Some(pb::PublishStatus::Draft) => Ok(PublishStatus::Draft),
+        Some(pb::PublishStatus::Published) => Ok(PublishStatus::Published),
+        _ => Err(AppError::invalid("status", ErrorReason::InvalidValue)),
+    }
+}
+
+fn location_id(value: &str) -> Result<Option<Uuid>, AppError> {
+    optional(value)
+        .map(|id| parse_id("location_id", &id))
+        .transpose()
+}
+
+fn images(ids: &[String]) -> Result<Vec<Uuid>, AppError> {
+    ids.iter().map(|id| parse_id("image_ids", id)).collect()
+}
+
+fn sessions(sessions: &[pb::Session]) -> Result<Vec<SessionContent>, AppError> {
+    sessions
+        .iter()
+        .enumerate()
+        .map(|(i, session)| {
+            Ok(SessionContent {
+                festival_day_id: parse_id("sessions", &session.festival_day_id)?,
+                starts_at: parse_time(format!("sessions.{i}.starts_at"), &session.starts_at)?,
+                ends_at: parse_time(format!("sessions.{i}.ends_at"), &session.ends_at)?,
+            })
+        })
+        .collect()
+}
+
 pub fn booth(content: Option<pb::BoothContent>) -> Result<BoothContent, AppError> {
     let content = required(content)?;
-    let status = match content.status.as_known() {
-        Some(pb::PublishStatus::Draft) => PublishStatus::Draft,
-        Some(pb::PublishStatus::Published) => PublishStatus::Published,
-        _ => return Err(AppError::invalid("status", ErrorReason::InvalidValue)),
-    };
-    let mut sessions = Vec::with_capacity(content.sessions.len());
-    for (i, session) in content.sessions.iter().enumerate() {
-        sessions.push(SessionContent {
-            festival_day_id: parse_id("sessions", &session.festival_day_id)?,
-            starts_at: parse_time(format!("sessions.{i}.starts_at"), &session.starts_at)?,
-            ends_at: parse_time(format!("sessions.{i}.ends_at"), &session.ends_at)?,
-        });
-    }
-    let images = content
-        .image_ids
-        .iter()
-        .map(|id| parse_id("image_ids", id))
-        .collect::<Result<_, _>>()?;
     let mut menu = Vec::with_capacity(content.menu.len());
     for item in content.menu {
         menu.push(MenuItemContent {
@@ -110,13 +125,36 @@ pub fn booth(content: Option<pb::BoothContent>) -> Result<BoothContent, AppError
         organization_id: parse_id("organization_id", &content.organization_id)?,
         name: content.name.trim().to_owned(),
         description: optional(&content.description),
-        location_id: optional(&content.location_id)
-            .map(|id| parse_id("location_id", &id))
-            .transpose()?,
-        status,
-        sessions,
+        location_id: location_id(&content.location_id)?,
+        status: publish_status(content.status.as_known())?,
+        sessions: sessions(&content.sessions)?,
         menu,
-        images,
+        images: images(&content.image_ids)?,
+    })
+}
+
+pub fn event(content: Option<pb::EventContent>) -> Result<EventContent, AppError> {
+    let content = required(content)?;
+    Ok(EventContent {
+        organization_id: parse_id("organization_id", &content.organization_id)?,
+        title: content.title.trim().to_owned(),
+        description: optional(&content.description),
+        location_id: location_id(&content.location_id)?,
+        status: publish_status(content.status.as_known())?,
+        sessions: sessions(&content.sessions)?,
+        images: images(&content.image_ids)?,
+    })
+}
+
+pub fn news(content: Option<pb::NewsContent>) -> Result<NewsContent, AppError> {
+    let content = required(content)?;
+    Ok(NewsContent {
+        organization_id: parse_id("organization_id", &content.organization_id)?,
+        title: content.title.trim().to_owned(),
+        body: optional(&content.body),
+        important: content.important,
+        status: publish_status(content.status.as_known())?,
+        images: images(&content.image_ids)?,
     })
 }
 
@@ -159,28 +197,36 @@ impl From<PublishStatus> for pb::PublishStatus {
     }
 }
 
+/// なければ空
+fn id(id: Option<Uuid>) -> String {
+    id.map(|id| id.to_string()).unwrap_or_default()
+}
+
+fn ids(ids: &[Uuid]) -> Vec<String> {
+    ids.iter().map(ToString::to_string).collect()
+}
+
+impl From<&SessionContent> for pb::Session {
+    fn from(session: &SessionContent) -> Self {
+        Self {
+            festival_day_id: session.festival_day_id.to_string(),
+            starts_at: format_time(session.starts_at),
+            ends_at: format_time(session.ends_at),
+            ..Default::default()
+        }
+    }
+}
+
 impl From<&BoothContent> for pb::BoothContent {
     fn from(content: &BoothContent) -> Self {
         Self {
             organization_id: content.organization_id.to_string(),
             name: content.name.clone(),
             description: content.description.clone().unwrap_or_default(),
-            location_id: content
-                .location_id
-                .map(|id| id.to_string())
-                .unwrap_or_default(),
+            location_id: id(content.location_id),
             status: pb::PublishStatus::from(content.status).into(),
-            image_ids: content.images.iter().map(ToString::to_string).collect(),
-            sessions: content
-                .sessions
-                .iter()
-                .map(|session| pb::BoothSession {
-                    festival_day_id: session.festival_day_id.to_string(),
-                    starts_at: format_time(session.starts_at),
-                    ends_at: format_time(session.ends_at),
-                    ..Default::default()
-                })
-                .collect(),
+            image_ids: ids(&content.images),
+            sessions: content.sessions.iter().map(Into::into).collect(),
             menu: content
                 .menu
                 .iter()
@@ -188,10 +234,39 @@ impl From<&BoothContent> for pb::BoothContent {
                     name: item.name.clone(),
                     price: item.price,
                     description: item.description.clone().unwrap_or_default(),
-                    image_id: item.image.map(|id| id.to_string()).unwrap_or_default(),
+                    image_id: id(item.image),
                     ..Default::default()
                 })
                 .collect(),
+            ..Default::default()
+        }
+    }
+}
+
+impl From<&EventContent> for pb::EventContent {
+    fn from(content: &EventContent) -> Self {
+        Self {
+            organization_id: content.organization_id.to_string(),
+            title: content.title.clone(),
+            description: content.description.clone().unwrap_or_default(),
+            location_id: id(content.location_id),
+            status: pb::PublishStatus::from(content.status).into(),
+            sessions: content.sessions.iter().map(Into::into).collect(),
+            image_ids: ids(&content.images),
+            ..Default::default()
+        }
+    }
+}
+
+impl From<&NewsContent> for pb::NewsContent {
+    fn from(content: &NewsContent) -> Self {
+        Self {
+            organization_id: content.organization_id.to_string(),
+            title: content.title.clone(),
+            body: content.body.clone().unwrap_or_default(),
+            important: content.important,
+            status: pb::PublishStatus::from(content.status).into(),
+            image_ids: ids(&content.images),
             ..Default::default()
         }
     }

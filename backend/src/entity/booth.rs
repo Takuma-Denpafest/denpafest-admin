@@ -1,23 +1,23 @@
-use std::collections::{HashMap, HashSet};
-
-use jiff::civil::Time;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{Entity, check_name, check_text};
+use super::{
+    Entity, SessionContent, check_name, check_text,
+    parts::{
+        check_festival_days, check_images, check_location, check_sessions, owner, sorted_images,
+        use_image, use_images,
+    },
+};
 use crate::{
     change::Change,
     error::AppError,
     model::{
-        Booth, BoothImage, BoothSession, EntityType, FestivalDay, Image, Location, MenuItem,
-        Organization, OrganizationType, PublishStatus,
+        Booth, BoothImage, BoothSession, EntityType, MenuItem, OrganizationType, PublishStatus,
     },
     proto::denpafest::admin::v1::ErrorReason,
 };
 
-const MAX_SESSIONS: usize = 50;
 const MAX_MENU_ITEMS: usize = 100;
-const MAX_IMAGES: usize = 10;
 const MAX_PRICE: i32 = 1_000_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,24 +32,6 @@ pub struct BoothContent {
     /// 先頭が代表の写真。写真を扱う前の監査ログにはない
     #[serde(default)]
     pub images: Vec<Uuid>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SessionContent {
-    pub festival_day_id: Uuid,
-    pub starts_at: Time,
-    pub ends_at: Time,
-}
-
-impl SessionContent {
-    /// `index` は、誤りの場所として伝える番号
-    pub fn check(&self, index: usize) -> Result<(), AppError> {
-        if self.ends_at <= self.starts_at {
-            let field = format!("sessions.{index}.ends_at");
-            return Err(AppError::invalid(field, ErrorReason::EndsBeforeStart));
-        }
-        Ok(())
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,12 +61,7 @@ impl BoothContent {
     fn check_values(&self) -> Result<(), AppError> {
         check_name("name", &self.name)?;
         check_text("description", self.description.as_deref())?;
-        if self.sessions.len() > MAX_SESSIONS {
-            return Err(AppError::invalid("sessions", ErrorReason::TooLong));
-        }
-        for (i, session) in self.sessions.iter().enumerate() {
-            session.check(i)?;
-        }
+        check_sessions(&self.sessions)?;
         if self.menu.len() > MAX_MENU_ITEMS {
             return Err(AppError::invalid("menu", ErrorReason::TooLong));
         }
@@ -99,13 +76,7 @@ impl BoothContent {
                 return Err(AppError::invalid(field, ErrorReason::InvalidValue));
             }
         }
-        if self.images.len() > MAX_IMAGES {
-            return Err(AppError::invalid("image_ids", ErrorReason::TooLong));
-        }
-        let distinct: HashSet<_> = self.images.iter().collect();
-        if distinct.len() != self.images.len() {
-            return Err(AppError::invalid("image_ids", ErrorReason::InvalidValue));
-        }
+        check_images(&self.images)?;
         if self.status == PublishStatus::Published && self.sessions.is_empty() {
             return Err(AppError::invalid("sessions", ErrorReason::Required));
         }
@@ -114,80 +85,20 @@ impl BoothContent {
 
     /// 年度の中にない参照先を探す。
     async fn check_references(&self, change: &mut Change<'_>) -> Result<(), AppError> {
-        let organization = Organization::filter_by_id(self.organization_id)
-            .filter(Organization::fields().festival_id().eq(change.festival_id))
-            .first()
-            .exec(&mut change.tx)
-            .await?;
-        match organization {
-            None => {
-                let field = "organization_id".to_owned();
-                return Err(change.missing(field, self.organization_id).await);
-            }
-            Some(organization) if organization.org_type == OrganizationType::NoBooth => {
-                return Err(AppError::invalid(
-                    "organization_id",
-                    ErrorReason::InvalidValue,
-                ));
-            }
-            Some(_) => {}
+        let owner = owner(change, self.organization_id).await?;
+        if owner.org_type == OrganizationType::NoBooth {
+            return Err(AppError::invalid(
+                "organization_id",
+                ErrorReason::InvalidValue,
+            ));
         }
-        if let Some(id) = self.location_id {
-            let location = Location::filter_by_id(id)
-                .filter(Location::fields().festival_id().eq(change.festival_id))
-                .first()
-                .exec(&mut change.tx)
-                .await?;
-            if location.is_none() {
-                return Err(change.missing("location_id".to_owned(), id).await);
-            }
-        }
-        let days: HashMap<_, _> = FestivalDay::filter_by_festival_id(change.festival_id)
-            .exec(&mut change.tx)
-            .await?
-            .into_iter()
-            .map(|day| (day.id, day))
-            .collect();
-        for (i, session) in self.sessions.iter().enumerate() {
-            let Some(day) = days.get(&session.festival_day_id) else {
-                let field = format!("sessions.{i}.festival_day_id");
-                return Err(change.missing(field, session.festival_day_id).await);
-            };
-            let outside = if session.starts_at < day.opens_at {
-                "starts_at"
-            } else if session.ends_at > day.closes_at {
-                "ends_at"
-            } else {
-                continue;
-            };
-            let field = format!("sessions.{i}.{outside}");
-            return Err(AppError::invalid(field, ErrorReason::OutsideOpeningHours));
-        }
-        self.use_images(change).await
-    }
-
-    /// 写真がこの団体のものかを確かめ、掃除で消えないように印を付ける。
-    async fn use_images(&self, change: &mut Change<'_>) -> Result<(), AppError> {
-        let images = self.images.iter().map(|id| ("image_ids".to_owned(), id));
-        let menu = self.menu.iter().enumerate().filter_map(|(i, item)| {
-            let id = item.image.as_ref()?;
-            Some((format!("menu.{i}.image_id"), id))
-        });
-        for (field, id) in images.chain(menu) {
-            // 先に印を付けることで、同時に動いている掃除を待たせるか、消えたことに気づける。
-            Image::filter_by_id(id)
-                .filter(Image::fields().organization_id().eq(self.organization_id))
-                .update()
-                .used(true)
-                .exec(&mut change.tx)
-                .await?;
-            let image = Image::filter_by_id(id)
-                .filter(Image::fields().organization_id().eq(self.organization_id))
-                .first()
-                .exec(&mut change.tx)
-                .await?;
-            if image.is_none() {
-                return Err(AppError::invalid(field, ErrorReason::ImageNotFound));
+        check_location(change, self.location_id).await?;
+        check_festival_days(change, &self.sessions).await?;
+        use_images(change, self.organization_id, &self.images).await?;
+        for (i, item) in self.menu.iter().enumerate() {
+            if let Some(id) = item.image {
+                let field = format!("menu.{i}.image_id");
+                use_image(change, self.organization_id, field, id).await?;
             }
         }
         Ok(())
@@ -272,6 +183,10 @@ impl Entity for BoothContent {
         Ok(booth.map(|booth| (booth.version, (&booth).into())))
     }
 
+    fn keep_restricted(&mut self, current: &Self) {
+        self.location_id = current.location_id;
+    }
+
     async fn check(&self, change: &mut Change<'_>, id: Uuid) -> Result<(), AppError> {
         self.check_values()?;
         self.check_references(change).await?;
@@ -344,28 +259,25 @@ impl Entity for BoothContent {
 /// `sessions`（開催日も）と `menu` を読み込んだ出展から作る。
 impl From<&Booth> for BoothContent {
     fn from(booth: &Booth) -> Self {
-        let mut sessions: Vec<_> = booth.sessions.get().iter().collect();
-        sessions.sort_by_key(|session| (session.festival_day.get().date, session.starts_at));
-        let sessions = sessions
-            .into_iter()
-            .map(|session| SessionContent {
+        let sessions = booth.sessions.get().iter().map(|session| {
+            let content = SessionContent {
                 festival_day_id: session.festival_day_id,
                 starts_at: session.starts_at,
                 ends_at: session.ends_at,
-            })
-            .collect();
+            };
+            (session.festival_day.get().date, content)
+        });
         let mut menu: Vec<_> = booth.menu.get().iter().collect();
         menu.sort_by_key(|item| item.position);
-        let mut images: Vec<_> = booth.images.get().iter().collect();
-        images.sort_by_key(|image| image.position);
+        let images = booth.images.get().iter();
         Self {
             organization_id: booth.organization_id,
             name: booth.name.clone(),
             description: booth.description.clone(),
             location_id: booth.location_id,
             status: booth.status,
-            sessions,
-            images: images.into_iter().map(|image| image.image_id).collect(),
+            sessions: SessionContent::sorted(sessions),
+            images: sorted_images(images.map(|image| (image.position, image.image_id))),
             menu: menu
                 .into_iter()
                 .map(|item| MenuItemContent {

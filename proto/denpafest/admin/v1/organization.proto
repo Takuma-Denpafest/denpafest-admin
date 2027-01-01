@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package denpafest.admin.v1;
 
-import "denpafest/admin/v1/booth.proto";
+import "denpafest/admin/v1/content.proto";
 import "denpafest/admin/v1/options.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -24,7 +24,7 @@ service OrganizationService {
   rpc UpdateOrganization(UpdateOrganizationRequest) returns (UpdateOrganizationResponse) {
     option (access).action = "editOrganization";
   }
-  // 団体とパスワードを削除する。出展のある団体は削除できない。
+  // 団体とパスワードを削除する。出展、企画、お知らせのある団体は削除できない。
   rpc DeleteOrganization(DeleteOrganizationRequest) returns (DeleteOrganizationResponse) {
     option (access).action = "deleteOrganization";
   }

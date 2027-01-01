@@ -6,18 +6,20 @@ import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import { formatDay } from "@/content/dates";
 import { FestivalDayService } from "@/gen/denpafest/admin/v1/festival_day_pb";
-import type { SessionRow } from "./form";
+import { formatDay } from "./dates";
+import type { SessionRow } from "./sessions";
 
 type Props = {
+  /** 「営業時間」か「日程」 */
+  label: string;
   rows: SessionRow[];
   onChange: (rows: SessionRow[]) => void;
   error?: ApiError;
 };
 
-/** 開催日ごとの営業時間。1日を複数に分けてもよい */
-export function SessionRows({ rows, onChange, error }: Props) {
+/** 開催日ごとの時刻。1日を複数に分けてもよい */
+export function SessionRows({ label, rows, onChange, error }: Props) {
   const list = useQuery(FestivalDayService.method.listFestivalDays);
   const days = (list.data?.items ?? []).flatMap(({ id, content }) =>
     content ? [{ id, ...content }] : [],
@@ -87,7 +89,7 @@ export function SessionRows({ rows, onChange, error }: Props) {
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={`${index + 1}件目の営業時間を削除`}
+                aria-label={`${index + 1}件目の${label}を削除`}
                 onClick={() => onChange(rows.filter((other) => other !== row))}
               >
                 <XIcon />
@@ -104,15 +106,15 @@ export function SessionRows({ rows, onChange, error }: Props) {
         );
       })}
       {error?.field === "sessions" && (
-        <FieldError>公開するには、営業時間を1つ以上入れてください。</FieldError>
+        <FieldError>公開するには、{label}を1つ以上入れてください。</FieldError>
       )}
       {list.data && days.length === 0 ? (
         <p className="text-muted-foreground">
-          開催日がまだ決まっていないため、営業時間は入力できません。
+          開催日がまだ決まっていないため、{label}は入力できません。
         </p>
       ) : (
         <Button type="button" variant="outline" className="self-start" onClick={add}>
-          営業時間を追加
+          {label}を追加
         </Button>
       )}
     </>

@@ -15,7 +15,7 @@ type Props = {
   error?: string;
 };
 
-/** 出展の写真。先頭が代表の写真になる。 */
+/** 1件に付ける写真。先頭が代表の写真になる。 */
 export function PhotoList({ organizationId, ids, onChange, error }: Props) {
   const upload = useUpload(organizationId);
   const [tooMany, setTooMany] = useState(false);

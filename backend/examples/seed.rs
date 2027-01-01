@@ -74,11 +74,11 @@ async fn main() -> anyhow::Result<()> {
         if is_new {
             start_publishing(&admin, &config).await?;
         }
-        eprintln!("{YEAR}年度に見本データを入れました。");
+        eprintln!("added sample data to {YEAR}");
     } else {
-        eprintln!("{YEAR}年度にはデータがあるので、見本データは入れません。");
+        eprintln!("{YEAR} already has data, so no sample data was added");
     }
-    eprintln!("実行委員のパスワード（団体のパスワードは「団体」の画面で見られます）:");
+    eprintln!("admin password (organization passwords are shown in the admin app):");
     println!("{password}");
     Ok(())
 }
@@ -93,6 +93,28 @@ struct Booth {
     /// 名前、価格、説明、写真の有無
     menu: &'static [(&'static str, i32, &'static str, bool)],
     /// 見本の写真の幅と高さ
+    images: &'static [(u32, u32)],
+}
+
+struct Event {
+    title: &'static str,
+    description: &'static str,
+    /// [`ORGANIZATIONS`] の番号
+    organization: usize,
+    location: Option<usize>,
+    published: bool,
+    /// 開催日の番号、開始、終了
+    sessions: &'static [(usize, &'static str, &'static str)],
+    images: &'static [(u32, u32)],
+}
+
+struct News {
+    title: &'static str,
+    body: &'static str,
+    /// [`ORGANIZATIONS`] の番号。実行委員会なら空
+    organization: Option<usize>,
+    important: bool,
+    published: bool,
     images: &'static [(u32, u32)],
 }
 
@@ -212,6 +234,82 @@ const BOOTHS: [Booth; 8] = [
     },
 ];
 
+const EVENTS: [Event; 4] = [
+    Event {
+        title: "軽音ライブ",
+        description: "1日目と2日目で、出演するバンドが変わります。",
+        organization: 9,
+        location: Some(2),
+        published: true,
+        sessions: &[(0, "13:00", "15:00"), (1, "11:00", "12:30")],
+        images: &[(1600, 900)],
+    },
+    Event {
+        title: "部員と対戦",
+        description: "",
+        organization: 2,
+        location: None,
+        published: true,
+        sessions: &[(0, "10:30", "11:30")],
+        images: &[],
+    },
+    Event {
+        title: "学校のまわりを歩きながら昔の地図と今の町並みを見くらべる会",
+        description: "歩きやすい靴で来てください。",
+        organization: 5,
+        location: Some(1),
+        published: false,
+        sessions: &[(1, "10:00", "11:00"), (1, "13:00", "14:00")],
+        images: &[],
+    },
+    Event {
+        title: "アコースティックライブ",
+        description: "",
+        organization: 9,
+        location: None,
+        published: false,
+        // 公開に必要な日程がまだない
+        sessions: &[],
+        images: &[],
+    },
+];
+
+/// 後のものほど新しい。
+const NEWS: [News; 4] = [
+    News {
+        title: "会場の地図を掲示しました",
+        body: "正門前と図書館前にあります。",
+        organization: None,
+        important: false,
+        published: true,
+        images: &[(1200, 900)],
+    },
+    News {
+        title: "ねぎ追加は2日目から始めます",
+        body: "1日目は6個入りと8個入りだけを販売します。",
+        organization: Some(0),
+        important: false,
+        published: true,
+        images: &[],
+    },
+    News {
+        title: "出演順を変えました",
+        body: "",
+        organization: Some(9),
+        important: false,
+        published: false,
+        images: &[],
+    },
+    News {
+        title: "雨のときは中庭の出展を体育館に移します",
+        body: "当日の朝8時に決めて、このページでお知らせします。",
+        organization: None,
+        important: true,
+        published: true,
+        images: &[],
+    },
+];
+
 async fn add_samples(admin: &Admin) -> anyhow::Result<()> {
     let mut days = Vec::new();
     for (date, opens_at, closes_at) in DAYS {
@@ -241,21 +339,26 @@ async fn add_samples(admin: &Admin) -> anyhow::Result<()> {
     }
 
     let mut hue = 0;
+    let mut upload = async |organization: &str, (width, height)| {
+        hue += 1;
+        admin
+            .upload(organization, sample(width, height, hue)?)
+            .await
+    };
+    let sessions = |sessions: &[(usize, &str, &str)]| -> Vec<_> {
+        let session = |(day, starts_at, ends_at): &(usize, &str, &str)| json!({ "festivalDayId": days[*day], "startsAt": starts_at, "endsAt": ends_at });
+        sessions.iter().map(session).collect()
+    };
+
     for (organization, booth) in organizations.iter().zip(&BOOTHS) {
-        let mut upload = async |(width, height)| {
-            hue += 1;
-            admin
-                .upload(organization, sample(width, height, hue)?)
-                .await
-        };
         let mut images = Vec::new();
         for size in booth.images {
-            images.push(upload(*size).await?);
+            images.push(upload(organization, *size).await?);
         }
         let mut menu = Vec::new();
         for (name, price, description, has_image) in booth.menu {
             let image = if *has_image {
-                upload((800, 800)).await?
+                upload(organization, (800, 800)).await?
             } else {
                 String::new()
             };
@@ -263,38 +366,63 @@ async fn add_samples(admin: &Admin) -> anyhow::Result<()> {
                 "name": name, "price": price, "description": description, "imageId": image,
             }));
         }
-        let sessions: Vec<_> = booth
-            .sessions
-            .iter()
-            .map(|(day, starts_at, ends_at)| {
-                json!({ "festivalDayId": days[*day], "startsAt": starts_at, "endsAt": ends_at })
-            })
-            .collect();
-
-        let body = json!({ "organizationId": organization, "name": booth.name });
-        let id = admin.create("BoothService/CreateBooth", body).await?;
-        let draft = admin
-            .call("BoothService/GetBooth", json!({ "id": id }))
-            .await?;
-        let status = if booth.published {
-            "PUBLISHED"
-        } else {
-            "DRAFT"
-        };
+        let draft = json!({ "organizationId": organization, "name": booth.name });
         let content = json!({
-            "organizationId": organization,
-            "name": booth.name,
             "description": booth.description,
             "locationId": booth.location.map(|index| &locations[index]),
-            "status": format!("PUBLISH_STATUS_{status}"),
-            "sessions": sessions,
+            "status": status(booth.published),
+            "sessions": sessions(booth.sessions),
             "menu": menu,
             "imageIds": images,
         });
-        let body = json!({ "id": id, "version": draft["version"], "content": content });
-        admin.call("BoothService/UpdateBooth", body).await?;
+        admin.add("Booth", draft, content).await?;
+    }
+    for event in &EVENTS {
+        let organization = &organizations[event.organization];
+        let mut images = Vec::new();
+        for size in event.images {
+            images.push(upload(organization, *size).await?);
+        }
+        let draft = json!({ "organizationId": organization, "title": event.title });
+        let content = json!({
+            "description": event.description,
+            "locationId": event.location.map(|index| &locations[index]),
+            "status": status(event.published),
+            "sessions": sessions(event.sessions),
+            "imageIds": images,
+        });
+        admin.add("Event", draft, content).await?;
+    }
+    let session = admin.call("AuthService/GetSession", json!({})).await?;
+    let own = session["organization"]["id"]
+        .as_str()
+        .context("organization ID is missing")?;
+    for news in &NEWS {
+        let organization = news
+            .organization
+            .map_or(own, |index| organizations[index].as_str());
+        let mut images = Vec::new();
+        for size in news.images {
+            images.push(upload(organization, *size).await?);
+        }
+        let draft = json!({ "organizationId": organization, "title": news.title });
+        let content = json!({
+            "body": news.body,
+            "important": news.important,
+            "status": status(news.published),
+            "imageIds": images,
+        });
+        admin.add("News", draft, content).await?;
     }
     Ok(())
+}
+
+fn status(published: bool) -> &'static str {
+    if published {
+        "PUBLISH_STATUS_PUBLISHED"
+    } else {
+        "PUBLISH_STATUS_DRAFT"
+    }
 }
 
 /// 年度を公開中にし、同期先を手元のバケットにする。
@@ -368,6 +496,23 @@ impl Admin {
         body["id"] = json!(id);
         self.call(method, body).await?;
         Ok(id)
+    }
+
+    /// 下書きを作ってから、残りの内容を保存する。
+    async fn add(&self, kind: &str, draft: Value, mut content: Value) -> anyhow::Result<()> {
+        for (key, value) in draft.as_object().into_iter().flatten() {
+            content[key] = value.clone();
+        }
+        let id = self
+            .create(&format!("{kind}Service/Create{kind}"), draft)
+            .await?;
+        let created = self
+            .call(&format!("{kind}Service/Get{kind}"), json!({ "id": id }))
+            .await?;
+        let body = json!({ "id": id, "version": created["version"], "content": content });
+        self.call(&format!("{kind}Service/Update{kind}"), body)
+            .await?;
+        Ok(())
     }
 
     async fn call(&self, method: &str, body: Value) -> anyhow::Result<Value> {

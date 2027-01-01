@@ -11,7 +11,8 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { type ContentField, FieldValue } from "./fields";
+import { FieldValue } from "./FieldValue";
+import type { ContentField } from "./fields";
 import { take } from "./merge";
 import type { MergeConflict, Versioned } from "./useSave";
 
@@ -43,8 +44,8 @@ function Choices<Desc extends DescMessage>(props: Props<Desc> & { conflict: Merg
   const id = useId();
   const ready = conflicts.every((key) => choices[key]);
   const options = [
-    { value: "mine", label: "自分の変更", content: mine },
-    { value: "theirs", label: "ほかの人の変更", content: latest.content },
+    { value: "mine", label: "自分の変更", content: mine, other: latest.content },
+    { value: "theirs", label: "ほかの人の変更", content: latest.content, other: mine },
   ] as const;
 
   return (
@@ -67,13 +68,17 @@ function Choices<Desc extends DescMessage>(props: Props<Desc> & { conflict: Merg
                 setChoices({ ...choices, [field.key]: value as "mine" | "theirs" })
               }
             >
-              {options.map(({ value, label, content }) => (
+              {options.map(({ value, label, content, other }) => (
                 <FieldLabel key={value} htmlFor={`${id}-${field.key}-${value}`}>
                   <Field orientation="horizontal" className="items-start">
                     <RadioGroupItem id={`${id}-${field.key}-${value}`} value={value} />
                     <div className="flex min-w-0 flex-col gap-2 font-normal">
                       <span className="text-sm text-muted-foreground">{label}</span>
-                      <FieldValue field={field} content={content} />
+                      <FieldValue
+                        field={field}
+                        content={content}
+                        compare={{ to: other, tone: "different" }}
+                      />
                     </div>
                   </Field>
                 </FieldLabel>

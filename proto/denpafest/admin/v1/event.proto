@@ -1,0 +1,102 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/content.proto";
+import "denpafest/admin/v1/options.proto";
+
+// 企画
+service EventService {
+  // 最初の日程が早い順に返す。日程のないものは後ろに置く。
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {
+    option (access).action = "listEvents";
+  }
+  rpc GetEvent(GetEventRequest) returns (GetEventResponse) {
+    option (access).action = "viewEvent";
+  }
+  // 企画名だけの下書きを作る。同じIDで送り直しても1つしか作らない。
+  rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse) {
+    option (access).action = "createEvent";
+  }
+  // まとめて置き換える。
+  rpc UpdateEvent(UpdateEventRequest) returns (UpdateEventResponse) {
+    option (access).action = "editEvent";
+  }
+  rpc DeleteEvent(DeleteEventRequest) returns (DeleteEventResponse) {
+    option (access).action = "deleteEvent";
+  }
+}
+
+// 企画の内容。1回の保存と、変更履歴の単位
+message EventContent {
+  string organization_id = 1;
+  string title = 2;
+  string description = 3;
+  // 未定なら空。変えられるのは実行委員だけ
+  string location_id = 4;
+  PublishStatus status = 5;
+  repeated Session sessions = 6;
+  // 写真のID。先頭が代表の写真
+  repeated string image_ids = 7;
+}
+
+message ListEventsRequest {
+  // 空なら年度のすべての団体。団体の人は、自分の団体を必ず指定する
+  string organization_id = 1;
+}
+
+message ListEventsResponse {
+  message Item {
+    string id = 1;
+    string title = 2;
+    string organization_name = 3;
+    // 未定なら空
+    string location_name = 4;
+    PublishStatus status = 5;
+    LiveState live_state = 6;
+    // 早い順。公開するには1つ以上要る
+    repeated Session sessions = 7;
+  }
+  repeated Item items = 1;
+  bool can_create = 2;
+}
+
+message GetEventRequest {
+  string id = 1;
+}
+
+message GetEventResponse {
+  uint64 version = 1;
+  EventContent content = 2;
+  string organization_name = 3;
+  LiveState live_state = 4;
+  bool can_edit = 5;
+  bool can_assign_location = 6;
+}
+
+message CreateEventRequest {
+  // 画面側で作るUUID
+  string id = 1;
+  string organization_id = 2;
+  string title = 3;
+}
+
+message CreateEventResponse {}
+
+message UpdateEventRequest {
+  string id = 1;
+  // 編集を始めたときの版番号
+  uint64 version = 2;
+  EventContent content = 3;
+}
+
+message UpdateEventResponse {
+  uint64 version = 1;
+}
+
+message DeleteEventRequest {
+  string id = 1;
+  uint64 version = 2;
+}
+
+message DeleteEventResponse {}

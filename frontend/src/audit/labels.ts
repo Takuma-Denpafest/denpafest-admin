@@ -3,6 +3,8 @@ import { AuditAction, type AuditLog, EntityType } from "@/gen/denpafest/admin/v1
 export const entityTypeLabels: Record<EntityType, string> = {
   [EntityType.UNSPECIFIED]: "不明",
   [EntityType.BOOTH]: "出展",
+  [EntityType.EVENT]: "企画",
+  [EntityType.NEWS]: "お知らせ",
   [EntityType.ORGANIZATION]: "団体",
   [EntityType.LOCATION]: "場所",
   [EntityType.FESTIVAL_DAY]: "開催日",

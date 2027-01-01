@@ -22,7 +22,7 @@ import { ConflictDialog } from "@/content/ConflictDialog";
 import { ContentView, organizationFields } from "@/content/fields";
 import { changedFields } from "@/content/merge";
 import { useSave, type Versioned } from "@/content/useSave";
-import { PublishStatus } from "@/gen/denpafest/admin/v1/booth_pb";
+import { PublishStatus } from "@/gen/denpafest/admin/v1/content_pb";
 import { CredentialService } from "@/gen/denpafest/admin/v1/credential_pb";
 import {
   type GetOrganizationResponse,
@@ -69,16 +69,14 @@ function OrganizationPage({ organization }: { organization: GetOrganizationRespo
   return (
     <>
       <PageHeader title={content.name}>
-        {session?.canViewAuditLogs && (
-          <Link
-            from={Route.fullPath}
-            to="/$year/audit"
-            search={{ entity: id }}
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            変更履歴
-          </Link>
-        )}
+        <Link
+          from={Route.fullPath}
+          to="/$year/audit"
+          search={{ entity: id }}
+          className={cn(buttonVariants({ variant: "outline" }))}
+        >
+          変更履歴
+        </Link>
         {organization.canDelete && (
           <DeleteOrganization id={id} name={content.name} version={version} />
         )}
@@ -160,10 +158,12 @@ function Editor({ organization }: { organization: GetOrganizationResponse }) {
               }))}
             />
           ) : (
-            <div className="flex flex-col gap-1 text-sm">
-              <span className="font-medium">種類</span>
-              <span>{organizationTypeLabels[content.type]}</span>
-            </div>
+            <TextField
+              id="type"
+              label="種類"
+              disabled
+              value={organizationTypeLabels[content.type]}
+            />
           )}
         </div>
         {error && !error.field && !error.notLoggedIn && <ErrorAlert error={save.error} />}

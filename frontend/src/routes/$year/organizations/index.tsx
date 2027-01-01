@@ -91,9 +91,9 @@ function OrganizationList() {
             <TableHeader>
               <TableRow>
                 <TableHead>団体名</TableHead>
-                <TableHead className="max-sm:hidden">出展</TableHead>
+                <TableHead className="@max-md:hidden">出展</TableHead>
                 <TableHead className="w-28">種類</TableHead>
-                <TableHead className="w-48 max-sm:hidden">パスワードの発行</TableHead>
+                <TableHead className="w-48 @max-2xl:hidden">パスワードの発行</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -111,11 +111,11 @@ function OrganizationList() {
                           {organization.name}
                         </Link>
                       </TableCell>
-                      <TableCell className="truncate max-sm:hidden" title={booth?.name}>
+                      <TableCell className="truncate @max-md:hidden" title={booth?.name}>
                         {booth?.name ?? <span className="text-muted-foreground">なし</span>}
                       </TableCell>
                       <TableCell>{organizationTypeLabels[organization.type]}</TableCell>
-                      <TableCell className="tabular-nums max-sm:hidden">
+                      <TableCell className="tabular-nums @max-2xl:hidden">
                         {passwordIssuedAt && formatDateTime(timestampDate(passwordIssuedAt))}
                       </TableCell>
                     </TableRow>

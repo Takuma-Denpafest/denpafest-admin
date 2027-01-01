@@ -40,7 +40,7 @@ action listFestivalDays, listLocations in [viewOwnFestival] appliesTo {
 action
   createFestivalDay, deleteFestivalDay,
   createLocation, editLocation, deleteLocation, reorderLocations,
-  reorderBooths, restore
+  reorderBooths
 in [change] appliesTo {
   principal: Organization,
   resource: Festival,
@@ -57,6 +57,37 @@ action createBooth, editBooth, deleteBooth in [useOwnData, change] appliesTo {
   resource: Organization,
 };
 
+// 企画とお知らせの操作の対象は、それを出す団体
+action viewEvent, viewNews in [useOwnData] appliesTo {
+  principal: Organization,
+  resource: Organization,
+};
+
+action
+  createEvent, editEvent, deleteEvent,
+  createNews, editNews, deleteNews
+in [useOwnData, change] appliesTo {
+  principal: Organization,
+  resource: Organization,
+};
+
+// 年度全体の一覧は実行委員だけ、1つの団体の一覧はその団体も見られる。
+action listEvents, listNews in [useOwnData] appliesTo {
+  principal: Organization,
+  resource: [Festival, Organization],
+};
+
+// 監査ログの操作の対象は、その変更をした団体。年度全体とコマンドの記録は、年度を対象とする。
+action viewAuditLogs in [useOwnData] appliesTo {
+  principal: Organization,
+  resource: [Festival, Organization],
+};
+
+action restore in [useOwnData, change] appliesTo {
+  principal: Organization,
+  resource: [Festival, Organization],
+};
+
 // 写真の操作の対象は、その写真を使う団体
 action viewImage in [useOwnData] appliesTo {
   principal: Organization,
@@ -68,13 +99,13 @@ action uploadImage in [useOwnData, change] appliesTo {
   resource: Organization,
 };
 
-// 出展の場所が変わる保存では、editBooth に加えて判定する。
-action assignLocation in [change] appliesTo {
+// 出展や企画の場所、お知らせの「重要」が変わる保存と巻き戻しでは、それぞれの編集に加えて判定する。
+action assignLocation, markNewsImportant in [change] appliesTo {
   principal: Organization,
   resource: Organization,
 };
 
-action listOrganizations, listBooths, viewPasswords, viewAuditLogs appliesTo {
+action listOrganizations, listBooths, viewPasswords appliesTo {
   principal: Organization,
   resource: Festival,
 };

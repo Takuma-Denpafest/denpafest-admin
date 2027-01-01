@@ -1,7 +1,7 @@
 use jiff::civil::Time;
 use uuid::Uuid;
 
-use super::{FestivalDay, Location, Organization};
+use super::{FestivalDay, Location, Organization, PublishStatus};
 
 /// 出展。1つの団体に1つだけ。営業時間とメニューも、この版番号でまとめて守る。
 #[derive(Debug, toasty::Model)]
@@ -34,16 +34,6 @@ pub struct Booth {
 
     /// 同時編集の検出に使う版番号。最後に変更したときの `Festival::version`
     pub version: u64,
-}
-
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, toasty::Embed,
-)]
-#[serde(rename_all = "snake_case")]
-pub enum PublishStatus {
-    /// 下書き。公開されない
-    Draft,
-    Published,
 }
 
 /// 出展の営業時間

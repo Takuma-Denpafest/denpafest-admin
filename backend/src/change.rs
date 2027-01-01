@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use crate::{
     access::Authorized,
-    entity::{BoothContent, Entity},
+    entity::Entity,
     error::AppError,
     model::{AuditAction, AuditLog, EntityType, Festival, FestivalStatus},
     proto::denpafest::admin::v1::ErrorReason,
@@ -179,19 +179,54 @@ impl Change<'_> {
             .await
     }
 
-    /// 選んだ内容に戻す。`version` は、確認したときの版番号。削除済みなら0
+    /// 変更の前の内容のうち、戻してよいもの。戻せなければ、なし
+    ///
+    /// `limited` なら、編集のほかに権限が要る項目は今のままにする。
+    /// 削除済みのときは、変更した団体が自分で削除した場合だけ、削除する直前のままにして戻せる。
+    pub async fn restorable<E: Entity>(
+        &mut self,
+        log: &AuditLog,
+        current: Option<&E>,
+        limited: bool,
+    ) -> Result<Option<E>, AppError> {
+        let Some(before) = &log.before else {
+            return Ok(None);
+        };
+        let mut content: E = parse(before)?;
+        if !limited {
+            return Ok(Some(content));
+        }
+        if let Some(current) = current {
+            content.keep_restricted(current);
+            return Ok(Some(content));
+        }
+        let last = self.last_log(log.entity_id).await?.filter(|last| {
+            last.action == AuditAction::Delete && last.organization_id == log.organization_id
+        });
+        let Some(deleted) = last.and_then(|last| last.before) else {
+            return Ok(None);
+        };
+        content.keep_restricted(&parse(&deleted)?);
+        Ok(Some(content))
+    }
+
+    /// 選んだ変更の前に戻す。`version` は、確認したときの版番号。削除済みなら0
     pub async fn restore<E: Entity>(
         &mut self,
-        id: Uuid,
+        log: &AuditLog,
         version: u64,
-        content: Value,
+        limited: bool,
     ) -> Result<(), AppError> {
-        let content: E = serde_json::from_value(content).map_err(anyhow::Error::from)?;
+        let id = log.entity_id;
         let before = match E::load(self, id).await? {
             Some((current, before)) if current == version => Some(before),
             None if version == 0 => None,
             _ => return Err(AppError::Conflict),
         };
+        let content = self
+            .restorable(log, before.as_ref(), limited)
+            .await?
+            .ok_or(AppError::PermissionDenied)?;
         if before.as_ref() == Some(&content) {
             return Ok(());
         }
@@ -205,15 +240,16 @@ impl Change<'_> {
             .await
     }
 
-    /// 場所を割り当てられない人の保存で、場所が変わっていないことを確かめる。
-    pub async fn keep_location(
+    /// 権限のない項目が、保存で変わっていないことを確かめる。
+    pub async fn keep<E: Entity, T: PartialEq>(
         &mut self,
         id: Uuid,
         version: u64,
-        content: &BoothContent,
+        content: &E,
+        field: impl Fn(&E) -> &T,
     ) -> Result<(), AppError> {
-        let current = self.current::<BoothContent>(id, version).await?;
-        if current.location_id == content.location_id {
+        let current = self.current::<E>(id, version).await?;
+        if field(&current) == field(content) {
             Ok(())
         } else {
             Err(AppError::PermissionDenied)
@@ -256,17 +292,25 @@ impl Change<'_> {
 
     /// 参照先がなければ、最後に使われていた名前を添えて失敗する。
     pub async fn missing(&mut self, field: String, id: Uuid) -> AppError {
-        let last = AuditLog::filter_by_entity_id(id)
-            .order_by(AuditLog::fields().id().desc())
-            .first()
-            .exec(&mut self.tx)
-            .await;
-        match last {
+        match self.last_log(id).await {
             Ok(log) => AppError::MissingReference {
                 field,
                 name: log.and_then(|log| log.entity_name),
             },
-            Err(error) => error.into(),
+            Err(error) => error,
         }
     }
+
+    /// 対象の最新の記録
+    async fn last_log(&mut self, entity_id: Uuid) -> Result<Option<AuditLog>, AppError> {
+        Ok(AuditLog::filter_by_entity_id(entity_id)
+            .order_by(AuditLog::fields().id().desc())
+            .first()
+            .exec(&mut self.tx)
+            .await?)
+    }
+}
+
+fn parse<E: Entity>(content: &Json<Value>) -> Result<E, AppError> {
+    Ok(E::deserialize(&content.0).map_err(anyhow::Error::from)?)
 }

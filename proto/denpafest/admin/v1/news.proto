@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/content.proto";
+import "denpafest/admin/v1/options.proto";
+import "google/protobuf/timestamp.proto";
+
+// お知らせ
+service NewsService {
+  // 新しい順に返す。
+  rpc ListNews(ListNewsRequest) returns (ListNewsResponse) {
+    option (access).action = "listNews";
+  }
+  rpc GetNews(GetNewsRequest) returns (GetNewsResponse) {
+    option (access).action = "viewNews";
+  }
+  // 見出しだけの下書きを作る。同じIDで送り直しても1つしか作らない。
+  rpc CreateNews(CreateNewsRequest) returns (CreateNewsResponse) {
+    option (access).action = "createNews";
+  }
+  // まとめて置き換える。
+  rpc UpdateNews(UpdateNewsRequest) returns (UpdateNewsResponse) {
+    option (access).action = "editNews";
+  }
+  rpc DeleteNews(DeleteNewsRequest) returns (DeleteNewsResponse) {
+    option (access).action = "deleteNews";
+  }
+}
+
+// お知らせの内容。1回の保存と、変更履歴の単位
+message NewsContent {
+  string organization_id = 1;
+  string title = 2;
+  // 下書きなら空でもよい
+  string body = 3;
+  // 変えられるのは実行委員だけ
+  bool important = 4;
+  PublishStatus status = 5;
+  // 写真のID。先頭が代表の写真
+  repeated string image_ids = 6;
+}
+
+message ListNewsRequest {
+  // 空なら年度のすべての団体。団体の人は、自分の団体を必ず指定する
+  string organization_id = 1;
+}
+
+message ListNewsResponse {
+  message Item {
+    string id = 1;
+    string title = 2;
+    string organization_name = 3;
+    bool important = 4;
+    PublishStatus status = 5;
+    LiveState live_state = 6;
+    google.protobuf.Timestamp created_at = 7;
+    // 公開に必要な本文がまだない
+    bool missing_body = 8;
+  }
+  repeated Item items = 1;
+  bool can_create = 2;
+}
+
+message GetNewsRequest {
+  string id = 1;
+}
+
+message GetNewsResponse {
+  uint64 version = 1;
+  NewsContent content = 2;
+  string organization_name = 3;
+  LiveState live_state = 4;
+  bool can_edit = 5;
+  bool can_mark_important = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message CreateNewsRequest {
+  // 画面側で作るUUID
+  string id = 1;
+  string organization_id = 2;
+  string title = 3;
+}
+
+message CreateNewsResponse {}
+
+message UpdateNewsRequest {
+  string id = 1;
+  // 編集を始めたときの版番号
+  uint64 version = 2;
+  NewsContent content = 3;
+}
+
+message UpdateNewsResponse {
+  uint64 version = 1;
+}
+
+message DeleteNewsRequest {
+  string id = 1;
+  uint64 version = 2;
+}
+
+message DeleteNewsResponse {}

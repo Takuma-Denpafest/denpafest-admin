@@ -18,8 +18,8 @@ use uuid::Uuid;
 use crate::{
     error::AppError,
     model::{
-        Booth, Festival, FestivalDay, FestivalStatus, Image, Location, OrganizationType,
-        PublishStatus,
+        Booth, Event, Festival, FestivalDay, FestivalStatus, Image, Location, News,
+        OrganizationType, PublishStatus,
     },
 };
 
@@ -44,6 +44,8 @@ pub struct Snapshot {
     days: Vec<FestivalDay>,
     locations: Vec<Location>,
     booths: Vec<Booth>,
+    events: Vec<Event>,
+    news: Vec<News>,
 }
 
 impl Snapshot {
@@ -75,12 +77,30 @@ impl Snapshot {
             .order_by(Booth::fields().position().asc())
             .exec(&mut tx)
             .await?;
+        let mut events =
+            Event::filter(Event::fields().organization().festival_id().eq(festival.id))
+                .filter(Event::fields().status().eq(PublishStatus::Published))
+                .include(Event::fields().organization())
+                .include(Event::fields().sessions().festival_day())
+                .include(Event::fields().images())
+                .exec(&mut tx)
+                .await?;
+        Event::sort(&mut events);
+        let news = News::filter(News::fields().organization().festival_id().eq(festival.id))
+            .filter(News::fields().status().eq(PublishStatus::Published))
+            .include(News::fields().organization())
+            .include(News::fields().images())
+            .order_by(News::fields().created_at().desc())
+            .exec(&mut tx)
+            .await?;
         tx.commit().await?;
         Ok(Some(Self {
             festival,
             days,
             locations,
             booths,
+            events,
+            news,
         }))
     }
 
@@ -114,6 +134,8 @@ impl Snapshot {
             .map(|location| json!({ "id": location.id, "name": location.name }))
             .collect();
         let booths: Vec<_> = self.booths.iter().map(booth).collect();
+        let events: Vec<_> = self.events.iter().map(event).collect();
+        let news: Vec<_> = self.news.iter().map(news).collect();
         json!({
             "festival": {
                 "schema_version": SCHEMA_VERSION,
@@ -128,11 +150,11 @@ impl Snapshot {
             },
             "locations": { "schema_version": SCHEMA_VERSION, "locations": locations },
             "booths": { "schema_version": SCHEMA_VERSION, "booths": booths },
+            "events": { "schema_version": SCHEMA_VERSION, "events": events },
+            "news": { "schema_version": SCHEMA_VERSION, "news": news },
             // 以下は、管理アプリで扱えるようになるまで空のまま出力する。
-            "events": { "schema_version": SCHEMA_VERSION, "events": [] },
             "karaoke": { "schema_version": SCHEMA_VERSION, "event": null, "entries": [] },
             "bus": { "schema_version": SCHEMA_VERSION, "route": null },
-            "news": { "schema_version": SCHEMA_VERSION, "news": [] },
             "sponsors": { "schema_version": SCHEMA_VERSION, "sponsors": [] },
         })
     }
@@ -140,35 +162,22 @@ impl Snapshot {
 
 fn booth(booth: &Booth) -> Value {
     let organization = booth.organization.get();
-    let mut sessions: Vec<_> = booth
-        .sessions
-        .get()
-        .iter()
-        .map(|session| {
-            let date = session.festival_day.get().date;
-            (
-                date_time(date, session.starts_at),
-                date_time(date, session.ends_at),
-            )
-        })
-        .collect();
-    sessions.sort();
+    let booth_sessions = booth.sessions.get().iter().map(|session| {
+        let date = session.festival_day.get().date;
+        (date, session.starts_at, session.ends_at)
+    });
     let mut menu: Vec<_> = booth.menu.get().iter().collect();
     menu.sort_by_key(|item| item.position);
-    let mut images: Vec<_> = booth.images.get().iter().collect();
-    images.sort_by_key(|image| image.position);
+    let booth_images = booth.images.get().iter();
     json!({
         "id": booth.id,
         "name": booth.name,
         "org_name": organization.name,
         "org_type": org_type(organization.org_type),
         "description": booth.description,
-        "images": images.into_iter().map(|image| Image::key(image.image_id)).collect::<Vec<_>>(),
+        "images": images(booth_images.map(|image| (image.position, image.image_id))),
         "location_id": booth.location_id,
-        "sessions": sessions
-            .into_iter()
-            .map(|(starts_at, ends_at)| json!({ "starts_at": starts_at, "ends_at": ends_at }))
-            .collect::<Vec<_>>(),
+        "sessions": sessions(booth_sessions),
         "menu": menu
             .into_iter()
             .map(|item| json!({
@@ -179,6 +188,61 @@ fn booth(booth: &Booth) -> Value {
             }))
             .collect::<Vec<_>>(),
     })
+}
+
+fn event(event: &Event) -> Value {
+    let organization = event.organization.get();
+    let event_sessions = event.sessions.get().iter().map(|session| {
+        let date = session.festival_day.get().date;
+        (date, session.starts_at, session.ends_at)
+    });
+    let event_images = event.images.get().iter();
+    json!({
+        "id": event.id,
+        "title": event.title,
+        "org_name": organization.name,
+        "org_type": org_type(organization.org_type),
+        "description": event.description,
+        "images": images(event_images.map(|image| (image.position, image.image_id))),
+        "location_id": event.location_id,
+        "sessions": sessions(event_sessions),
+    })
+}
+
+fn news(news: &News) -> Value {
+    let news_images = news.images.get().iter();
+    json!({
+        "id": news.id,
+        "title": news.title,
+        "body": news.body,
+        "org_name": news.organization.get().name,
+        "important": news.important,
+        "images": images(news_images.map(|image| (image.position, image.image_id))),
+        "created_at": timestamp(news.created_at),
+        "updated_at": timestamp(news.updated_at),
+    })
+}
+
+/// 早い順に並べる。
+fn sessions(sessions: impl Iterator<Item = (Date, Time, Time)>) -> Vec<Value> {
+    let mut sessions: Vec<_> = sessions.collect();
+    sessions.sort_unstable();
+    sessions
+        .into_iter()
+        .map(|(date, starts_at, ends_at)| {
+            json!({
+                "starts_at": date_time(date, starts_at),
+                "ends_at": date_time(date, ends_at),
+            })
+        })
+        .collect()
+}
+
+/// 番号の順に並べた写真のキー
+fn images(images: impl Iterator<Item = (i32, Uuid)>) -> Vec<String> {
+    let mut images: Vec<_> = images.collect();
+    images.sort_unstable();
+    images.into_iter().map(|(_, id)| Image::key(id)).collect()
 }
 
 fn org_type(org_type: OrganizationType) -> &'static str {
@@ -194,14 +258,16 @@ fn date_time(date: Date, time: Time) -> String {
     format!("{date}T{}+09:00", time.strftime("%H:%M:%S"))
 }
 
+/// 日本時間の日時
+fn timestamp(at: Timestamp) -> String {
+    let at = Offset::constant(9).to_datetime(at);
+    date_time(at.date(), at.time())
+}
+
 /// 1つの公開JSONに出力日時を付け、書き込む形にする。
 pub fn file(documents: &Value, name: &str, generated_at: Timestamp) -> Value {
-    let now = Offset::constant(9).to_datetime(generated_at);
     let mut file: Map<String, Value> = documents[name].as_object().cloned().unwrap_or_default();
-    file.insert(
-        "generated_at".to_owned(),
-        date_time(now.date(), now.time()).into(),
-    );
+    file.insert("generated_at".to_owned(), timestamp(generated_at).into());
     file.into()
 }
 
@@ -242,16 +308,18 @@ impl Checker {
             .iter()
             .map(|location| &location["id"])
             .collect();
-        for (i, booth) in items(documents, "booths").iter().enumerate() {
-            let location = &booth["location_id"];
-            if !location.is_null() && !ids.contains(location) {
-                problems.push(format!("booths/booths/{i}/location_id"));
-            }
-            let sessions = booth["sessions"].as_array().into_iter().flatten();
-            for (j, session) in sessions.enumerate() {
-                // どちらも同じ書式なので、文字のまま比べられる。
-                if session["starts_at"].as_str() >= session["ends_at"].as_str() {
-                    problems.push(format!("booths/booths/{i}/sessions/{j}/ends_at"));
+        for name in ["booths", "events"] {
+            for (i, item) in items(documents, name).iter().enumerate() {
+                let location = &item["location_id"];
+                if !location.is_null() && !ids.contains(location) {
+                    problems.push(format!("{name}/{name}/{i}/location_id"));
+                }
+                let sessions = item["sessions"].as_array().into_iter().flatten();
+                for (j, session) in sessions.enumerate() {
+                    // どちらも同じ書式なので、文字のまま比べられる。
+                    if session["starts_at"].as_str() >= session["ends_at"].as_str() {
+                        problems.push(format!("{name}/{name}/{i}/sessions/{j}/ends_at"));
+                    }
                 }
             }
         }
@@ -341,7 +409,8 @@ pub fn differences(before: Option<&Value>, after: &Value) -> Vec<Difference> {
                 found.push((kind, names));
             }
         }
-        if !order(old, new).eq(order(new, old)) {
+        // 企画の順番は日程から決まるので、日程の変更として見せる。
+        if document != "events" && !order(old, new).eq(order(new, old)) {
             found.push((ChangeKind::Reordered, Vec::new()));
         }
         // 空の一覧などを初めて出力するだけなら、変更として見せない。

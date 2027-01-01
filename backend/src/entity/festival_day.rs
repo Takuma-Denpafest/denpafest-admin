@@ -8,7 +8,7 @@ use super::Entity;
 use crate::{
     change::Change,
     error::AppError,
-    model::{BoothSession, EntityType, Festival, FestivalDay},
+    model::{BoothSession, EntityType, EventSession, Festival, FestivalDay},
     proto::denpafest::admin::v1::ErrorReason,
 };
 
@@ -82,14 +82,21 @@ impl Entity for FestivalDayContent {
     }
 
     async fn used_by(&self, change: &mut Change<'_>, id: Uuid) -> Result<Vec<String>, AppError> {
-        let sessions = BoothSession::filter_by_festival_day_id(id)
+        let booths = BoothSession::filter_by_festival_day_id(id)
             .include(BoothSession::fields().booth())
             .exec(&mut change.tx)
             .await?;
-        let names: BTreeSet<_> = sessions
+        let events = EventSession::filter_by_festival_day_id(id)
+            .include(EventSession::fields().event())
+            .exec(&mut change.tx)
+            .await?;
+        let booths = booths
             .into_iter()
-            .map(|session| session.booth.into_inner().name)
-            .collect();
+            .map(|session| session.booth.into_inner().name);
+        let events = events
+            .into_iter()
+            .map(|session| session.event.into_inner().title);
+        let names: BTreeSet<_> = booths.chain(events).collect();
         Ok(names.into_iter().collect())
     }
 

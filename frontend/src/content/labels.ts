@@ -1,4 +1,4 @@
-import { LiveState, PublishStatus } from "@/gen/denpafest/admin/v1/booth_pb";
+import { LiveState, PublishStatus } from "@/gen/denpafest/admin/v1/content_pb";
 
 export const publishStatusLabels: Record<PublishStatus, string> = {
   [PublishStatus.UNSPECIFIED]: "不明",

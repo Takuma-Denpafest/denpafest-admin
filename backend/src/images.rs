@@ -66,11 +66,7 @@ impl ImageStore {
         let id = Uuid::now_v7();
         let size = converted.content.len();
         // 先に本体を置く。逆にすると、本体のない写真を付けられる間ができる。
-        self.0
-            .bucket
-            .put(&Image::key(id), converted.content, CONTENT_TYPE)
-            .await
-            .map_err(|error| self.failure(&error))?;
+        self.put(&Image::key(id), converted.content).await?;
         toasty::create!(Image {
             id: id,
             organization_id: organization_id,
@@ -89,6 +85,16 @@ impl ImageStore {
     /// 本体を消す。すでになければ何もしない。
     pub async fn delete(&self, id: Uuid) -> Result<(), AppError> {
         let result = self.0.bucket.delete(&Image::key(id)).await;
+        result.map_err(|error| self.failure(&error))
+    }
+
+    pub async fn put(&self, key: &str, content: Bytes) -> Result<(), AppError> {
+        let result = self.0.bucket.put(key, content, CONTENT_TYPE).await;
+        result.map_err(|error| self.failure(&error))
+    }
+
+    pub async fn has(&self, key: &str) -> Result<bool, AppError> {
+        let result = self.0.bucket.exists(key).await;
         result.map_err(|error| self.failure(&error))
     }
 

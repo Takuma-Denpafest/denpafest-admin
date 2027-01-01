@@ -71,7 +71,6 @@ message GetEventResponse {
   string organization_name = 3;
   LiveState live_state = 4;
   bool can_edit = 5;
-  bool can_assign_location = 6;
 }
 
 message CreateEventRequest {

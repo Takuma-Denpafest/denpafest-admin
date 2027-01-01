@@ -785,7 +785,7 @@ mod tests {
                 assert_eq!(decide(action, status), ["allow"; 3], "{action}");
             }
             for action in [
-                "assignLocation",
+                "assignBoothLocation",
                 "markNewsImportant",
                 "changeOrganizationType",
                 "viewFestival",

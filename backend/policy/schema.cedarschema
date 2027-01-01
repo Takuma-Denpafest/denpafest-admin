@@ -102,8 +102,8 @@ action uploadImage in [useOwnData, change] appliesTo {
   resource: Organization,
 };
 
-// 出展や企画の場所、お知らせの「重要」が変わる保存と巻き戻しでは、それぞれの編集に加えて判定する。
-action assignLocation, markNewsImportant in [change] appliesTo {
+// 出展の場所、お知らせの「重要」が変わる保存と巻き戻しでは、それぞれの編集に加えて判定する。
+action assignBoothLocation, markNewsImportant in [change] appliesTo {
   principal: Organization,
   resource: Organization,
 };

@@ -74,7 +74,7 @@ function LocationList() {
       </PageHeader>
       <QueryStatus query={list} />
       {list.data && items.length === 0 && (
-        <p>場所はまだありません。追加すると、出展に割り当てられます。</p>
+        <p>場所はまだありません。追加すると、出展と企画で選べます。</p>
       )}
       {items.length > 0 && (
         <Panel>

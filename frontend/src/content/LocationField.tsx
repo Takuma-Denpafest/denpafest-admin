@@ -6,17 +6,18 @@ import { LocationService } from "@/gen/denpafest/admin/v1/location_pb";
 type Props = {
   value: string;
   onChange: (id: string) => void;
-  /** 場所を決められる人でなければ、入力できない欄で見せる。 */
-  canAssign: boolean;
+  disabled?: boolean;
   error?: string;
 };
 
-export function LocationField({ value, onChange, canAssign, error }: Props) {
+export function LocationField({ value, onChange, disabled, error }: Props) {
   const locations = useQuery(LocationService.method.listLocations).data?.items ?? [];
   const name = value ? locations.find(({ id }) => id === value)?.content?.name : "未定";
   return (
     <div className="max-w-xs">
-      {canAssign ? (
+      {disabled ? (
+        <TextField id="location" label="場所" disabled value={name ?? ""} />
+      ) : (
         <SelectField
           id="location"
           label="場所"
@@ -28,8 +29,6 @@ export function LocationField({ value, onChange, canAssign, error }: Props) {
             ...locations.map(({ id, content }) => ({ value: id, label: content?.name ?? "" })),
           ]}
         />
-      ) : (
-        <TextField id="location" label="場所" disabled value={name ?? ""} />
       )}
     </div>
   );

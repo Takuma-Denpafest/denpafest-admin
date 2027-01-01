@@ -114,7 +114,6 @@ function Editor({ id, event }: { id: string; event: GetEventResponse }) {
         <LocationField
           value={form.locationId}
           onChange={(locationId) => change({ locationId })}
-          canAssign={event.canAssignLocation}
           error={errorOf("location_id")}
         />
       </FormSection>

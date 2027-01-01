@@ -54,4 +54,6 @@ pub enum EntityType {
     Location,
     Booth,
     Sync,
+    Event,
+    News,
 }

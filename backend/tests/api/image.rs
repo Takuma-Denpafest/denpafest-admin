@@ -42,7 +42,7 @@ async fn send(client: &Client, organization: &str, file: Vec<u8>) -> Response<By
     client.send(Request::post(uri), file).await
 }
 
-async fn upload(client: &Client, organization: &str) -> String {
+pub async fn upload(client: &Client, organization: &str) -> String {
     let response = send(client, organization, png()).await;
     assert_eq!(response.status(), StatusCode::OK, "{:?}", response.body());
     let body: Value = serde_json::from_slice(response.body()).unwrap();

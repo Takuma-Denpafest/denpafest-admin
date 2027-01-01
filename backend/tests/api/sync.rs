@@ -7,10 +7,14 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
+    audit::restore,
     booth::{Setup, get, info, save, setup},
+    event,
+    image::upload,
     login::{session, start},
+    news,
     storage::Storage,
-    support::{Client, Reply, images, publisher},
+    support::{Client, Reply, app_with, images, publisher},
 };
 
 async fn status(client: &Client) -> Value {
@@ -156,6 +160,84 @@ async fn publishes_only_when_something_changed() {
     assert_eq!(status(&s.admin).await["changes"][0]["kind"], "KIND_REMOVED");
     publisher.publish(None).await.unwrap().unwrap();
     assert_eq!(storage.files()["json/booths.json"]["booths"], json!([]));
+    s.test_db.drop().await;
+}
+
+#[tokio::test]
+async fn events_and_news_are_published() {
+    let (s, storage, publisher) = ready().await;
+    let app = app_with(s.db.clone(), &images(&storage.endpoint));
+    let (admin, member) = (s.admin.clone().on(&app), s.member.clone().on(&app));
+    let image = upload(&member, &s.organization).await;
+    let published = "PUBLISH_STATUS_PUBLISHED";
+
+    let (live, reply) = event::create(&member, &s.organization, "ライブ").await;
+    reply.ok();
+    let content = json!({
+        "status": published,
+        "sessions": [event::session(&s, "14:00", "15:00"), event::session(&s, "11:00", "12:00")],
+        "imageIds": [image],
+    });
+    event::save(&member, &live, content).await.ok();
+    let (_, reply) = event::create(&member, &s.organization, "下書き").await;
+    reply.ok();
+    let (notice, reply) = news::create(&member, &s.organization, "売り切れ").await;
+    reply.ok();
+    let content = json!({ "status": published, "body": "完売しました", "important": true });
+    news::save(&admin, &notice, content).await.ok();
+
+    publisher.publish(None).await.unwrap().unwrap();
+    let files = storage.files();
+    assert_eq!(
+        files["json/events.json"]["events"],
+        json!([{
+            "id": live,
+            "title": "ライブ",
+            "org_name": "模擬店A",
+            "org_type": "commercial",
+            "description": null,
+            "images": [format!("images/{image}.webp")],
+            "location_id": null,
+            "sessions": [
+                {
+                    "starts_at": "2027-11-06T11:00:00+09:00",
+                    "ends_at": "2027-11-06T12:00:00+09:00",
+                },
+                {
+                    "starts_at": "2027-11-06T14:00:00+09:00",
+                    "ends_at": "2027-11-06T15:00:00+09:00",
+                },
+            ],
+        }])
+    );
+    let sent = &files["json/news.json"]["news"];
+    assert_eq!(sent.as_array().unwrap().len(), 1);
+    assert_eq!(sent[0]["body"], "完売しました");
+    assert_eq!(sent[0]["important"], true);
+    assert_eq!(sent[0]["org_name"], "模擬店A");
+    let before = news::get(&member, &notice).await.ok();
+    assert_eq!(before["liveState"], "LIVE_STATE_LIVE");
+
+    // 削除しても、内容と作った日時を元に戻せる。
+    for (method, id, version) in [
+        ("NewsService/DeleteNews", &notice, &before["version"]),
+        (
+            "EventService/DeleteEvent",
+            &live,
+            &event::get(&member, &live).await.ok()["version"],
+        ),
+    ] {
+        let body = json!({ "id": id, "version": version });
+        member.call(method, body).await.ok();
+        restore(&admin, id).await.ok();
+    }
+    let after = news::get(&member, &notice).await.ok();
+    assert_eq!(after["content"], before["content"]);
+    let minute = |body: &Value| body["createdAt"].as_str().unwrap()[..16].to_owned();
+    assert_eq!(minute(&after), minute(&before));
+    let restored = event::get(&member, &live).await.ok();
+    assert_eq!(restored["content"]["imageIds"], json!([image]));
+    assert_eq!(restored["liveState"], "LIVE_STATE_LIVE");
     s.test_db.drop().await;
 }
 

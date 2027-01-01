@@ -23,7 +23,10 @@ use uuid::Uuid;
 
 use crate::{
     error::AppError,
-    model::{Booth, Festival, FestivalStatus, Image, LoginSession, Organization, OrganizationType},
+    model::{
+        Booth, Event, Festival, FestivalStatus, Image, LoginSession, News, Organization,
+        OrganizationType,
+    },
     proto::denpafest::admin::v1::{self as pb, ACCESS, access},
     secret::{SecretKey, hash_session_token},
 };
@@ -86,6 +89,84 @@ pub struct Authorized<R> {
     pub secret: SecretKey,
     /// 問い合わせ番号
     pub request_id: Option<String>,
+}
+
+/// 団体が持つデータ
+pub trait Owned: Sized + Send {
+    /// 年度の中から探す。持ち主の団体（年度も）と、編集する内容のすべてを読み込んで返す。
+    fn find(
+        db: &mut Db,
+        festival_id: Uuid,
+        id: Uuid,
+    ) -> impl Future<Output = Result<Option<Self>, AppError>> + Send;
+
+    fn owner(&self) -> &Organization;
+}
+
+impl Owned for Booth {
+    async fn find(db: &mut Db, festival_id: Uuid, id: Uuid) -> Result<Option<Self>, AppError> {
+        let booth = Self::filter_by_id(id)
+            .filter(Self::fields().organization().festival_id().eq(festival_id))
+            .include(Self::fields().organization().festival())
+            .include(Self::fields().sessions().festival_day())
+            .include(Self::fields().menu())
+            .include(Self::fields().images())
+            .first()
+            .exec(db)
+            .await?;
+        Ok(booth)
+    }
+
+    fn owner(&self) -> &Organization {
+        self.organization.get()
+    }
+}
+
+impl Owned for Event {
+    async fn find(db: &mut Db, festival_id: Uuid, id: Uuid) -> Result<Option<Self>, AppError> {
+        let event = Self::filter_by_id(id)
+            .filter(Self::fields().organization().festival_id().eq(festival_id))
+            .include(Self::fields().organization().festival())
+            .include(Self::fields().sessions().festival_day())
+            .include(Self::fields().images())
+            .first()
+            .exec(db)
+            .await?;
+        Ok(event)
+    }
+
+    fn owner(&self) -> &Organization {
+        self.organization.get()
+    }
+}
+
+impl Owned for News {
+    async fn find(db: &mut Db, festival_id: Uuid, id: Uuid) -> Result<Option<Self>, AppError> {
+        let news = Self::filter_by_id(id)
+            .filter(Self::fields().organization().festival_id().eq(festival_id))
+            .include(Self::fields().organization().festival())
+            .include(Self::fields().images())
+            .first()
+            .exec(db)
+            .await?;
+        Ok(news)
+    }
+
+    fn owner(&self) -> &Organization {
+        self.organization.get()
+    }
+}
+
+impl<R> Authorized<R> {
+    fn map<T>(self, resource: impl FnOnce(R) -> T) -> Authorized<T> {
+        Authorized {
+            db: self.db,
+            principal: self.principal,
+            resource: resource(self.resource),
+            secret: self.secret,
+            request_id: self.request_id,
+        }
+    }
 }
 
 impl Access {
@@ -155,38 +236,45 @@ impl Access {
         Ok(self.authorized(ctx, db, principal, resource))
     }
 
-    /// 1つの出展を対象とする操作。その出展を持つ団体への操作として判定する。
-    ///
-    /// 団体（年度も）、場所、営業時間、メニューも読み込み済みで返す。
-    pub async fn booth(
+    /// 出展など、団体が持つデータを対象とする操作。持ち主の団体への操作として判定する。
+    pub async fn owned<R: Owned>(
         &self,
         ctx: &RequestContext,
         id: Uuid,
-    ) -> Result<Authorized<Booth>, AppError> {
+    ) -> Result<Authorized<R>, AppError> {
         let action = self.action(ctx)?;
         let mut db = self.0.db.clone();
         let principal = authenticate(&mut db, ctx).await?;
-        let resource = Booth::filter_by_id(id)
-            .filter(
-                Booth::fields()
-                    .organization()
-                    .festival_id()
-                    .eq(principal.organization.festival_id),
-            )
-            .include(Booth::fields().organization().festival())
-            .include(Booth::fields().sessions().festival_day())
-            .include(Booth::fields().menu())
-            .include(Booth::fields().images())
-            .first()
-            .exec(&mut db)
+        let festival_id = principal.organization.festival_id;
+        let resource = R::find(&mut db, festival_id, id)
             .await?
             .ok_or(AppError::NotFound)?;
         self.0.policy.check(
             &principal.organization,
             action,
-            &Target::Organization(resource.organization.get()),
+            &Target::Organization(resource.owner()),
         )?;
         Ok(self.authorized(ctx, db, principal, resource))
+    }
+
+    /// 団体が持つデータの一覧。`organization_id` が空なら年度全体を対象とする。
+    ///
+    /// 絞り込む団体を `resource` で返す。
+    pub async fn list(
+        &self,
+        ctx: &RequestContext,
+        organization_id: &str,
+    ) -> Result<Authorized<Option<Uuid>>, AppError> {
+        if organization_id.is_empty() {
+            return Ok(self.festival(ctx).await?.map(|_| None));
+        }
+        let id = organization_id
+            .parse()
+            .map_err(|_| AppError::invalid("organization_id", pb::ErrorReason::InvalidValue))?;
+        Ok(self
+            .organization(ctx, id)
+            .await?
+            .map(|owner| Some(owner.id)))
     }
 
     /// 1枚の写真を対象とする操作。その写真を使う団体への操作として判定する。
@@ -610,6 +698,14 @@ mod tests {
                 "createBooth",
                 "editBooth",
                 "deleteBooth",
+                "viewEvent",
+                "createEvent",
+                "editEvent",
+                "deleteEvent",
+                "viewNews",
+                "createNews",
+                "editNews",
+                "deleteNews",
                 "viewImage",
                 "uploadImage",
             ] {
@@ -625,6 +721,7 @@ mod tests {
             }
             for action in [
                 "assignLocation",
+                "markNewsImportant",
                 "changeOrganizationType",
                 "createFestivalDay",
                 "createLocation",
@@ -634,6 +731,8 @@ mod tests {
                 "editLocation",
                 "listOrganizations",
                 "listBooths",
+                "listEvents",
+                "listNews",
                 "reorderBooths",
                 "reorderLocations",
                 "publishFestival",
@@ -679,6 +778,17 @@ mod tests {
                 ["allow", "deny", "deny"],
                 "{action}"
             );
+        }
+        // 団体は、自分の団体の一覧だけを見られる。
+        let policy = Policy::load().unwrap();
+        let [own, other] = [(); 2].map(|()| organization(OrganizationType::Commercial, Published));
+        for action in ["listEvents", "listNews"] {
+            let action = action_uid(action).unwrap();
+            let allowed = |target| {
+                let target = Target::Organization(target);
+                policy.check(&own, &action, &target).is_ok()
+            };
+            assert!(allowed(&own) && !allowed(&other), "{action}");
         }
         // 確定した年度のデータは、団体も変えられない。
         assert_eq!(decide("editBooth", Closed), ["locked"; 3]);

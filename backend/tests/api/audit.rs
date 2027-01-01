@@ -16,7 +16,7 @@ async fn logs(client: &Client, filter: Value) -> Vec<Value> {
 }
 
 /// 対象の最新の記録から巻き戻す。
-async fn restore(client: &Client, entity_id: &str) -> Reply {
+pub async fn restore(client: &Client, entity_id: &str) -> Reply {
     let log = logs(client, json!({ "entityId": entity_id }))
         .await
         .remove(0);

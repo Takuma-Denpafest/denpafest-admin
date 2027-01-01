@@ -78,7 +78,7 @@ impl BoothService for Booths {
         ctx: RequestContext,
         req: ServiceRequest<'_, GetBoothRequest>,
     ) -> ServiceResult<GetBoothResponse> {
-        let mut auth = self.0.booth(&ctx, parse_id("id", req.id)?).await?;
+        let mut auth = self.0.owned::<Booth>(&ctx, parse_id("id", req.id)?).await?;
         let festival_id = auth.principal.organization.festival_id;
         let live = Live::load(&mut auth.db, festival_id).await?;
         let owner = auth.resource.organization.get();
@@ -115,7 +115,7 @@ impl BoothService for Booths {
         req: ServiceRequest<'_, UpdateBoothRequest>,
     ) -> ServiceResult<UpdateBoothResponse> {
         let (id, version) = (parse_id("id", req.id)?, req.version);
-        let mut auth = self.0.booth(&ctx, id).await?;
+        let mut auth = self.0.owned::<Booth>(&ctx, id).await?;
         let content = content::booth(req.to_owned_message().content.into_option())?;
         let owner = auth.resource.organization.get();
         // 持ち主は変えられない。変えると、ほかの団体の出展を作れてしまう。
@@ -127,7 +127,9 @@ impl BoothService for Booths {
                 .can_on_organization(&auth.principal, "assignLocation", owner)?;
         let mut change = auth.begin().await?;
         if !can_assign_location {
-            change.keep_location(id, version, &content).await?;
+            change
+                .keep(id, version, &content, |booth| &booth.location_id)
+                .await?;
         }
         let version = change.update(id, version, content).await?;
         change.commit().await?;
@@ -143,7 +145,7 @@ impl BoothService for Booths {
         req: ServiceRequest<'_, DeleteBoothRequest>,
     ) -> ServiceResult<DeleteBoothResponse> {
         let (id, version) = (parse_id("id", req.id)?, req.version);
-        let mut auth = self.0.booth(&ctx, id).await?;
+        let mut auth = self.0.owned::<Booth>(&ctx, id).await?;
         let mut change = auth.begin().await?;
         change.delete::<BoothContent>(id, version).await?;
         change.commit().await?;

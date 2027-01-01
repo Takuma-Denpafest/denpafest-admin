@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package denpafest.admin.v1;
 
+import "denpafest/admin/v1/content.proto";
 import "denpafest/admin/v1/options.proto";
 
 // 出展
@@ -30,23 +31,6 @@ service BoothService {
   }
 }
 
-enum PublishStatus {
-  PUBLISH_STATUS_UNSPECIFIED = 0;
-  PUBLISH_STATUS_DRAFT = 1;
-  PUBLISH_STATUS_PUBLISHED = 2;
-}
-
-// 公開にしたデータが、公開中の年度の公開JSONに出ているか
-enum LiveState {
-  // 下書きか、公開中の年度のデータではない
-  LIVE_STATE_UNSPECIFIED = 0;
-  // 次の同期で公開される
-  LIVE_STATE_WAITING = 1;
-  LIVE_STATE_LIVE = 2;
-  // 公開中だが、最新の変更は次の同期で反映される
-  LIVE_STATE_LIVE_WITH_CHANGES = 3;
-}
-
 // 出展の内容。1回の保存と、変更履歴の単位
 message BoothContent {
   string organization_id = 1;
@@ -55,17 +39,10 @@ message BoothContent {
   // 未定なら空。変えられるのは実行委員だけ
   string location_id = 4;
   PublishStatus status = 5;
-  repeated BoothSession sessions = 6;
+  repeated Session sessions = 6;
   repeated MenuItem menu = 7;
   // 写真のID。先頭が代表の写真
   repeated string image_ids = 8;
-}
-
-message BoothSession {
-  string festival_day_id = 1;
-  // HH:MM
-  string starts_at = 2;
-  string ends_at = 3;
 }
 
 message MenuItem {

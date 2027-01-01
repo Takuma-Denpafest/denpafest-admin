@@ -5,7 +5,7 @@ use super::{Entity, check_name};
 use crate::{
     change::Change,
     error::AppError,
-    model::{Booth, EntityType, Location},
+    model::{Booth, EntityType, Event, Location},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,7 +66,13 @@ impl Entity for LocationContent {
         let booths = Booth::filter(Booth::fields().location_id().eq(id))
             .exec(&mut change.tx)
             .await?;
-        Ok(booths.into_iter().map(|booth| booth.name).collect())
+        let events = Event::filter(Event::fields().location_id().eq(id))
+            .exec(&mut change.tx)
+            .await?;
+        let booths = booths.into_iter().map(|booth| booth.name);
+        Ok(booths
+            .chain(events.into_iter().map(|event| event.title))
+            .collect())
     }
 
     async fn remove(&self, change: &mut Change<'_>, id: Uuid) -> Result<(), AppError> {

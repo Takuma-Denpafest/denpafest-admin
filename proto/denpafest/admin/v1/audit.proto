@@ -3,8 +3,10 @@ syntax = "proto3";
 package denpafest.admin.v1;
 
 import "denpafest/admin/v1/booth.proto";
+import "denpafest/admin/v1/event.proto";
 import "denpafest/admin/v1/festival_day.proto";
 import "denpafest/admin/v1/location.proto";
+import "denpafest/admin/v1/news.proto";
 import "denpafest/admin/v1/options.proto";
 import "denpafest/admin/v1/organization.proto";
 import "denpafest/admin/v1/sync.proto";
@@ -51,6 +53,8 @@ enum EntityType {
   ENTITY_TYPE_BOOTH = 5;
   // 公開JSONの同期
   ENTITY_TYPE_SYNC = 6;
+  ENTITY_TYPE_EVENT = 7;
+  ENTITY_TYPE_NEWS = 8;
 }
 
 message Content {
@@ -60,6 +64,8 @@ message Content {
     LocationContent location = 3;
     BoothContent booth = 4;
     SyncSettings sync = 5;
+    EventContent event = 6;
+    NewsContent news = 7;
   }
 }
 

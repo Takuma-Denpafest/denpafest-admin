@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+enum PublishStatus {
+  PUBLISH_STATUS_UNSPECIFIED = 0;
+  PUBLISH_STATUS_DRAFT = 1;
+  PUBLISH_STATUS_PUBLISHED = 2;
+}
+
+// 公開にしたデータが、公開中の年度の公開JSONに出ているか
+enum LiveState {
+  // 下書きか、公開中の年度のデータではない
+  LIVE_STATE_UNSPECIFIED = 0;
+  // 次の同期で公開される
+  LIVE_STATE_WAITING = 1;
+  LIVE_STATE_LIVE = 2;
+  // 公開中だが、最新の変更は次の同期で反映される
+  LIVE_STATE_LIVE_WITH_CHANGES = 3;
+}
+
+// 出展の営業時間や、企画の日程
+message Session {
+  string festival_day_id = 1;
+  // HH:MM
+  string starts_at = 2;
+  string ends_at = 3;
+}

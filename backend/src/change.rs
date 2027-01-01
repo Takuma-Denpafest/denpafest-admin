@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use crate::{
     access::Authorized,
-    entity::{BoothContent, Entity},
+    entity::Entity,
     error::AppError,
     model::{AuditAction, AuditLog, EntityType, Festival, FestivalStatus},
     proto::denpafest::admin::v1::ErrorReason,
@@ -205,15 +205,16 @@ impl Change<'_> {
             .await
     }
 
-    /// 場所を割り当てられない人の保存で、場所が変わっていないことを確かめる。
-    pub async fn keep_location(
+    /// 権限のない項目が、保存で変わっていないことを確かめる。
+    pub async fn keep<E: Entity, T: PartialEq>(
         &mut self,
         id: Uuid,
         version: u64,
-        content: &BoothContent,
+        content: &E,
+        field: impl Fn(&E) -> &T,
     ) -> Result<(), AppError> {
-        let current = self.current::<BoothContent>(id, version).await?;
-        if current.location_id == content.location_id {
+        let current = self.current::<E>(id, version).await?;
+        if field(&current) == field(content) {
             Ok(())
         } else {
             Err(AppError::PermissionDenied)

@@ -1,14 +1,20 @@
 //! 1件として保存し、巻き戻すデータ
 
 mod booth;
+mod event;
 mod festival_day;
 mod location;
+mod news;
 mod organization;
+mod parts;
 
-pub use booth::{BoothContent, MenuItemContent, SessionContent};
+pub use booth::{BoothContent, MenuItemContent};
+pub use event::EventContent;
 pub use festival_day::FestivalDayContent;
 pub use location::LocationContent;
+pub use news::NewsContent;
 pub use organization::OrganizationContent;
+pub use parts::SessionContent;
 
 use serde::{Serialize, de::DeserializeOwned};
 use uuid::Uuid;

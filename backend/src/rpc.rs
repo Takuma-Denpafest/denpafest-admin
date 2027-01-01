@@ -3,10 +3,12 @@ mod auth;
 mod booth;
 mod content;
 mod credential;
+mod event;
 mod festival;
 mod festival_day;
 mod live;
 mod location;
+mod news;
 mod organization;
 mod status;
 mod sync;
@@ -31,6 +33,8 @@ pub fn router(access: &Access, publisher: &Publisher) -> Router {
         .add_service(Arc::new(credential::Credentials(access.clone())))
         .add_service(Arc::new(location::Locations(access.clone())))
         .add_service(Arc::new(booth::Booths(access.clone())))
+        .add_service(Arc::new(event::Events(access.clone())))
+        .add_service(Arc::new(news::NewsRpc(access.clone())))
         .add_service(Arc::new(audit::Audit(access.clone())))
         .add_service(Arc::new(sync::Sync {
             access: access.clone(),

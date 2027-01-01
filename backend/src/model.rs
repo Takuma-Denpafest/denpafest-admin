@@ -1,21 +1,27 @@
 mod audit_log;
 mod booth;
 mod credential;
+mod event;
 mod festival;
 mod festival_day;
 mod image;
 mod location;
+mod news;
 mod organization;
 mod publication;
+mod publish_status;
 mod sync_settings;
 
 pub use audit_log::{AuditAction, AuditLog, EntityType};
-pub use booth::{Booth, BoothImage, BoothSession, MenuItem, PublishStatus};
+pub use booth::{Booth, BoothImage, BoothSession, MenuItem};
 pub use credential::{Credential, LoginSession};
+pub use event::{Event, EventImage, EventSession};
 pub use festival::{Festival, FestivalStatus};
 pub use festival_day::FestivalDay;
 pub use image::Image;
 pub use location::Location;
+pub use news::{News, NewsImage};
 pub use organization::{Organization, OrganizationType};
 pub use publication::{Publication, PublicationStatus, PublishFailure};
+pub use publish_status::PublishStatus;
 pub use sync_settings::SyncSettings;

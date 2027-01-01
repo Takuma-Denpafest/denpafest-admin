@@ -9,7 +9,8 @@ use crate::{
     access::Access,
     change::Change,
     entity::{
-        BoothContent, Entity, FestivalDayContent, LocationContent, OrganizationContent, optional,
+        BoothContent, Entity, EventContent, FestivalDayContent, LocationContent, NewsContent,
+        OrganizationContent, optional,
     },
     error::AppError,
     model::{AuditAction, AuditLog, EntityType},
@@ -106,6 +107,8 @@ impl AuditService for Audit {
             }
             EntityType::Location => current::<LocationContent>(&mut change, entity_id).await?,
             EntityType::Booth => current::<BoothContent>(&mut change, entity_id).await?,
+            EntityType::Event => current::<EventContent>(&mut change, entity_id).await?,
+            EntityType::News => current::<NewsContent>(&mut change, entity_id).await?,
             EntityType::Festival | EntityType::Sync => (0, None),
         };
         drop(change);
@@ -164,6 +167,8 @@ impl AuditService for Audit {
                     .await
             }
             EntityType::Booth => change.restore::<BoothContent>(id, version, content).await,
+            EntityType::Event => change.restore::<EventContent>(id, version, content).await,
+            EntityType::News => change.restore::<NewsContent>(id, version, content).await,
             EntityType::Festival | EntityType::Sync => Err(AppError::NotFound),
         }?;
         change.commit().await?;
@@ -198,6 +203,8 @@ fn read_content(entity_type: EntityType, json: Value) -> Result<pb::Content, App
         EntityType::Organization => parse::<OrganizationContent>(json)?,
         EntityType::Location => parse::<LocationContent>(json)?,
         EntityType::Booth => parse::<BoothContent>(json)?,
+        EntityType::Event => parse::<EventContent>(json)?,
+        EntityType::News => parse::<NewsContent>(json)?,
         EntityType::Sync => {
             let settings: SyncSettingsContent =
                 serde_json::from_value(json).map_err(anyhow::Error::from)?;
@@ -239,6 +246,18 @@ impl From<&BoothContent> for Kind {
     }
 }
 
+impl From<&EventContent> for Kind {
+    fn from(content: &EventContent) -> Self {
+        Self::Event(Box::new(content.into()))
+    }
+}
+
+impl From<&NewsContent> for Kind {
+    fn from(content: &NewsContent) -> Self {
+        Self::News(Box::new(content.into()))
+    }
+}
+
 fn parse_timestamp(
     field: &'static str,
     value: Option<PbTimestamp>,
@@ -258,6 +277,8 @@ fn entity_type(value: pb::EntityType) -> Option<EntityType> {
         pb::EntityType::Location => Some(EntityType::Location),
         pb::EntityType::Booth => Some(EntityType::Booth),
         pb::EntityType::Sync => Some(EntityType::Sync),
+        pb::EntityType::Event => Some(EntityType::Event),
+        pb::EntityType::News => Some(EntityType::News),
     }
 }
 
@@ -282,6 +303,8 @@ impl From<&AuditLog> for pb::AuditLog {
             EntityType::Location => pb::EntityType::Location,
             EntityType::Booth => pb::EntityType::Booth,
             EntityType::Sync => pb::EntityType::Sync,
+            EntityType::Event => pb::EntityType::Event,
+            EntityType::News => pb::EntityType::News,
         };
         Self {
             id: log.id.to_string(),

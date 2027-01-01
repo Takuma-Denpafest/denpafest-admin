@@ -160,10 +160,12 @@ function Editor({ organization }: { organization: GetOrganizationResponse }) {
               }))}
             />
           ) : (
-            <div className="flex flex-col gap-1 text-sm">
-              <span className="font-medium">種類</span>
-              <span>{organizationTypeLabels[content.type]}</span>
-            </div>
+            <TextField
+              id="type"
+              label="種類"
+              disabled
+              value={organizationTypeLabels[content.type]}
+            />
           )}
         </div>
         {error && !error.field && !error.notLoggedIn && <ErrorAlert error={save.error} />}

@@ -290,7 +290,8 @@ fn news(news: &News) -> Value {
 /// 大会そのものの情報と、進行
 fn karaoke(karaoke: &Karaoke) -> (Value, Vec<Value>) {
     let organization = karaoke.organization.get();
-    let KaraokeContent { date, entries, .. } = karaoke.into();
+    let content = KaraokeContent::from(karaoke);
+    let date = content.date;
     let event = json!({
         "id": karaoke.id,
         "title": karaoke.title,
@@ -301,12 +302,10 @@ fn karaoke(karaoke: &Karaoke) -> (Value, Vec<Value>) {
         "location_id": karaoke.location_id,
         "sessions": sessions([(date, karaoke.starts_at, karaoke.ends_at)].into_iter()),
     });
-    let entries = entries.into_iter().map(|entry| {
-        let (starts_at, ends_at) = (
-            date_time(date, entry.starts_at),
-            date_time(date, entry.ends_at),
-        );
-        match entry.song {
+    let entries = content.schedule().zip(&content.entries);
+    let entries = entries.map(|((starts_at, ends_at), entry)| {
+        let (starts_at, ends_at) = (date_time(date, starts_at), date_time(date, ends_at));
+        match &entry.song {
             Some(song) => json!({
                 "type": "song",
                 "starts_at": starts_at,

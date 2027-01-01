@@ -12,31 +12,6 @@ CREATE TABLE "bus_trips" (
 );
 CREATE INDEX "index_bus_trips_by_bus_route_id" ON "bus_trips" ("bus_route_id");
 CREATE INDEX "index_bus_trips_by_festival_day_id" ON "bus_trips" ("festival_day_id");
-CREATE TABLE "karaoke_entries" (
-    "id" UUID NOT NULL,
-    "karaoke_id" UUID NOT NULL,
-    "starts_at" TIME(6) NOT NULL,
-    "ends_at" TIME(6) NOT NULL,
-    "title" TEXT,
-    "artist" TEXT,
-    "singers" TEXT[] NOT NULL,
-    PRIMARY KEY ("id")
-);
-CREATE INDEX "index_karaoke_entries_by_karaoke_id" ON "karaoke_entries" ("karaoke_id");
-CREATE TABLE "karaokes" (
-    "id" UUID NOT NULL,
-    "organization_id" UUID NOT NULL,
-    "location_id" UUID,
-    "title" TEXT NOT NULL,
-    "description" TEXT,
-    "date" DATE NOT NULL,
-    "starts_at" TIME(6) NOT NULL,
-    "ends_at" TIME(6) NOT NULL,
-    "version" BIGINT NOT NULL,
-    PRIMARY KEY ("id")
-);
-CREATE INDEX "index_karaokes_by_organization_id" ON "karaokes" ("organization_id");
-CREATE INDEX "index_karaokes_by_location_id" ON "karaokes" ("location_id");
 CREATE TABLE "bus_routes" (
     "id" UUID NOT NULL,
     "name" TEXT NOT NULL,
@@ -67,3 +42,29 @@ CREATE TABLE "sponsors" (
     PRIMARY KEY ("id")
 );
 CREATE INDEX "index_sponsors_by_festival_id" ON "sponsors" ("festival_id");
+CREATE TABLE "karaokes" (
+    "id" UUID NOT NULL,
+    "organization_id" UUID NOT NULL,
+    "location_id" UUID,
+    "title" TEXT NOT NULL,
+    "description" TEXT,
+    "date" DATE NOT NULL,
+    "starts_at" TIME(6) NOT NULL,
+    "ends_at" TIME(6) NOT NULL,
+    "changeover_seconds" INTEGER NOT NULL,
+    "version" BIGINT NOT NULL,
+    PRIMARY KEY ("id")
+);
+CREATE INDEX "index_karaokes_by_organization_id" ON "karaokes" ("organization_id");
+CREATE INDEX "index_karaokes_by_location_id" ON "karaokes" ("location_id");
+CREATE TABLE "karaoke_entries" (
+    "id" UUID NOT NULL,
+    "karaoke_id" UUID NOT NULL,
+    "position" INTEGER NOT NULL,
+    "duration_seconds" INTEGER NOT NULL,
+    "title" TEXT,
+    "artist" TEXT,
+    "singers" TEXT[] NOT NULL,
+    PRIMARY KEY ("id")
+);
+CREATE INDEX "index_karaoke_entries_by_karaoke_id" ON "karaoke_entries" ("karaoke_id");

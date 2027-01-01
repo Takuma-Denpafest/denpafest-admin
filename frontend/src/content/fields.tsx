@@ -21,6 +21,7 @@ import {
 import type { SponsorContent } from "@/gen/denpafest/admin/v1/sponsor_pb";
 import type { SyncSettings } from "@/gen/denpafest/admin/v1/sync_pb";
 import { Photo } from "@/image/Photo";
+import { addSeconds, formatDuration, schedule } from "@/karaoke/duration";
 import { organizationTypeLabels } from "@/organization/labels";
 import { formatDay } from "./dates";
 import { FieldValue } from "./FieldValue";
@@ -277,19 +278,33 @@ export function useKaraokeFields(): ContentField<KaraokeContent>[] {
     { key: "startsAt", label: "開始", text: ({ startsAt }) => startsAt },
     { key: "endsAt", label: "終了", text: ({ endsAt }) => endsAt },
     {
+      key: "changeoverSeconds",
+      label: "交代時間",
+      text: ({ changeoverSeconds }) => formatDuration(changeoverSeconds),
+    },
+    {
       key: "entries",
       label: "進行",
       className: "flex flex-col gap-1",
-      items: ({ entries }) =>
-        entries.map(({ startsAt, endsAt, song }) => ({
-          key: JSON.stringify([startsAt, endsAt, song?.title, song?.artist, song?.singers]),
+      items: ({ startsAt, changeoverSeconds, entries }) => {
+        const times = schedule(
+          entries.map(({ durationSeconds, song }) => ({
+            seconds: durationSeconds,
+            isBreak: !song,
+          })),
+          changeoverSeconds,
+        );
+        return entries.map(({ durationSeconds, song }, index) => ({
+          // 前の曲の長さを変えただけで後ろの全部に色が付かないように、時刻は比べない。
+          key: JSON.stringify([durationSeconds, song?.title, song?.artist, song?.singers]),
           node: (
             <span className="flex gap-3 @max-md:flex-col @max-md:gap-0">
               <span className="shrink-0 tabular-nums">
-                {startsAt}〜{endsAt}
+                {addSeconds(startsAt, times[index]?.start ?? 0)}
               </span>
               <span className="min-w-0 wrap-anywhere">
-                {song ? `${song.title}（${song.artist}）` : "休憩"}
+                {song ? `${song.title}（${song.artist}）` : "休憩"}{" "}
+                {formatDuration(durationSeconds)}
                 {song && (
                   <span className="block text-sm text-muted-foreground">
                     {song.singers.join("、")}
@@ -298,7 +313,8 @@ export function useKaraokeFields(): ContentField<KaraokeContent>[] {
               </span>
             </span>
           ),
-        })),
+        }));
+      },
     },
   ];
 }

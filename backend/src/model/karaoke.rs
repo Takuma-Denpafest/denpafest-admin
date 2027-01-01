@@ -27,6 +27,8 @@ pub struct Karaoke {
     pub date: Date,
     pub starts_at: Time,
     pub ends_at: Time,
+    /// 曲と曲の間に毎回入る、入れ替わりの時間
+    pub changeover_seconds: i32,
 
     #[has_many]
     pub entries: toasty::Deferred<Vec<KaraokeEntry>>,
@@ -47,8 +49,9 @@ pub struct KaraokeEntry {
     #[belongs_to]
     pub karaoke: toasty::Deferred<Karaoke>,
 
-    pub starts_at: Time,
-    pub ends_at: Time,
+    /// 進行の順
+    pub position: i32,
+    pub duration_seconds: i32,
     /// 曲名。休憩なら空
     pub title: Option<String>,
     pub artist: Option<String>,

@@ -229,27 +229,22 @@ pub fn sponsor(content: Option<pb::SponsorContent>) -> Result<SponsorContent, Ap
 
 pub fn karaoke(content: Option<pb::KaraokeContent>) -> Result<KaraokeContent, AppError> {
     let content = required(content)?;
-    let mut entries = content
+    let entries = content
         .entries
         .into_iter()
-        .enumerate()
-        .map(|(i, entry)| {
-            Ok(KaraokeEntryContent {
-                starts_at: parse_time(format!("entries.{i}.starts_at"), &entry.starts_at)?,
-                ends_at: parse_time(format!("entries.{i}.ends_at"), &entry.ends_at)?,
-                song: entry.song.into_option().map(|song| KaraokeSongContent {
-                    title: song.title.trim().to_owned(),
-                    artist: song.artist.trim().to_owned(),
-                    singers: song
-                        .singers
-                        .iter()
-                        .filter_map(|name| optional(name))
-                        .collect(),
-                }),
-            })
+        .map(|entry| KaraokeEntryContent {
+            duration_seconds: entry.duration_seconds,
+            song: entry.song.into_option().map(|song| KaraokeSongContent {
+                title: song.title.trim().to_owned(),
+                artist: song.artist.trim().to_owned(),
+                singers: song
+                    .singers
+                    .iter()
+                    .filter_map(|name| optional(name))
+                    .collect(),
+            }),
         })
-        .collect::<Result<Vec<_>, AppError>>()?;
-    entries.sort_unstable();
+        .collect();
     Ok(KaraokeContent {
         title: content.title.trim().to_owned(),
         description: optional(&content.description),
@@ -258,6 +253,7 @@ pub fn karaoke(content: Option<pb::KaraokeContent>) -> Result<KaraokeContent, Ap
         date: parse_date(&content.date)?,
         starts_at: parse_time("starts_at".to_owned(), &content.starts_at)?,
         ends_at: parse_time("ends_at".to_owned(), &content.ends_at)?,
+        changeover_seconds: content.changeover_seconds,
         entries,
     })
 }
@@ -493,6 +489,7 @@ impl From<&KaraokeContent> for pb::KaraokeContent {
             date: content.date.to_string(),
             starts_at: format_time(content.starts_at),
             ends_at: format_time(content.ends_at),
+            changeover_seconds: content.changeover_seconds,
             entries: content.entries.iter().map(Into::into).collect(),
             ..Default::default()
         }
@@ -508,8 +505,7 @@ impl From<&KaraokeEntryContent> for pb::KaraokeEntry {
             ..Default::default()
         });
         Self {
-            starts_at: format_time(entry.starts_at),
-            ends_at: format_time(entry.ends_at),
+            duration_seconds: entry.duration_seconds,
             song: song.into(),
             ..Default::default()
         }

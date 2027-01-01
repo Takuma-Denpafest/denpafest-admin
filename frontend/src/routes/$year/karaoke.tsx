@@ -18,6 +18,7 @@ import {
   KaraokeService,
 } from "@/gen/denpafest/admin/v1/karaoke_pb";
 import { BasicFields, type Basics } from "@/karaoke/BasicFields";
+import { toDuration, toSeconds } from "@/karaoke/duration";
 import { EntryRows } from "@/karaoke/EntryRows";
 import { toContent, toForm } from "@/karaoke/form";
 
@@ -59,7 +60,14 @@ function KaraokePage() {
 
 function NewKaraoke() {
   const own = useSession().data?.organization?.id ?? "";
-  const empty = { title: "", organizationId: own, date: "", startsAt: "", endsAt: "" };
+  const empty = {
+    title: "",
+    organizationId: own,
+    date: "",
+    startsAt: "",
+    endsAt: "",
+    changeover: toDuration(0),
+  };
   const [value, setValue] = useState<Basics>(empty);
   const client = useQueryClient();
   const create = useMutation(KaraokeService.method.createKaraoke, {
@@ -76,7 +84,12 @@ function NewKaraoke() {
         setValue(empty);
         create.reset();
       }}
-      onSubmit={() => create.mutateAsync({ content: value })}
+      onSubmit={() => {
+        const { changeover, ...content } = value;
+        return create.mutateAsync({
+          content: { ...content, changeoverSeconds: toSeconds(changeover) },
+        });
+      }}
     >
       {(errorOf) => (
         <BasicFields
@@ -120,12 +133,7 @@ function Editor({ karaoke }: { karaoke: GetKaraokeResponse }) {
         />
       </FormSection>
       <FormSection title="進行">
-        <EntryRows
-          rows={form.entries}
-          startsAt={form.startsAt}
-          onChange={(entries) => change({ entries })}
-          error={error}
-        />
+        <EntryRows form={form} onChange={(entries) => change({ entries })} error={error} />
       </FormSection>
     </EditorForm>
   );

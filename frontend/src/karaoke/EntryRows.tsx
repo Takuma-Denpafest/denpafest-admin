@@ -1,79 +1,74 @@
+import { cn } from "cn";
 import { v7 as uuidv7 } from "uuid";
 import type { ApiError } from "@/api/errors";
+import { MoveButtons } from "@/components/MoveButtons";
 import { Row, RowDelete, RowList } from "@/components/RowList";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
-import { type EntryRow, overlapping, sorted } from "./form";
+import { DurationField } from "./DurationField";
+import { addSeconds, schedule, toDuration, toSeconds } from "./duration";
+import type { EntryRow, KaraokeForm } from "./form";
 
 type Props = {
-  rows: EntryRow[];
-  /** 大会の開始。最初の行の開始に使う */
-  startsAt: string;
+  form: KaraokeForm;
   onChange: (rows: EntryRow[]) => void;
   error?: ApiError;
 };
 
-/** 曲と休憩の進行。保存すると早い順に並ぶ */
-export function EntryRows({ rows, startsAt, onChange, error }: Props) {
+/** 曲と休憩の進行。時刻は、大会の開始から順に足して出す。 */
+export function EntryRows({ form, onChange, error }: Props) {
+  const { entries: rows, startsAt, endsAt, changeover } = form;
   const update = (key: string, change: Partial<EntryRow>) =>
     onChange(rows.map((row) => (row.key === key ? { ...row, ...change } : row)));
   const add = (isBreak: boolean) =>
     onChange([
       ...rows,
-      {
-        key: uuidv7(),
-        startsAt: rows.at(-1)?.endsAt || startsAt,
-        endsAt: "",
-        isBreak,
-        title: "",
-        artist: "",
-        singers: "",
-      },
+      { key: uuidv7(), isBreak, duration: toDuration(0), title: "", artist: "", singers: "" },
     ]);
-  // サーバーの誤りは、早い順に並べたときの番号で返る。
-  const [, index, field] = error?.field?.match(/^entries\.(\d+)\.(\w+)$/) ?? [];
-  const failedKey = index && sorted(rows)[Number(index)]?.key;
-  const overlaps = overlapping(rows);
+  const times = schedule(
+    rows.map(({ duration, isBreak }) => ({ seconds: toSeconds(duration), isBreak })),
+    toSeconds(changeover),
+  );
+  const end = startsAt && addSeconds(startsAt, times.at(-1)?.end ?? 0);
+  const late = !!endsAt && end > `${endsAt}:00`;
 
   return (
     <>
       {rows.length > 0 && (
         <RowList>
           {rows.map((row, index) => {
-            const errorOf = (name: string) =>
-              row.key === failedKey && field === name ? error?.message : undefined;
+            const errorOf = (field: string) =>
+              error?.field === `entries.${index}.${field}` ? error.message : undefined;
+            const name = `進行の${index + 1}件目`;
             const line = { maxLength: 100, autoComplete: "off", disabled: row.isBreak };
             return (
               <Row
                 key={row.key}
                 title={`${index + 1}件目`}
                 actions={
-                  <RowDelete
-                    label={`進行の${index + 1}件目を削除`}
-                    onClick={() => onChange(rows.filter((other) => other !== row))}
-                  />
+                  <>
+                    <MoveButtons
+                      name={name}
+                      index={index}
+                      count={rows.length}
+                      onMove={(to) =>
+                        onChange(rows.filter((other) => other !== row).toSpliced(to, 0, row))
+                      }
+                    />
+                    <RowDelete
+                      label={`${name}を削除`}
+                      onClick={() => onChange(rows.filter((other) => other !== row))}
+                    />
+                  </>
                 }
               >
-                <div className="min-w-0 flex-1 @2xl:w-28 @2xl:flex-none">
+                <div className="w-full @2xl:w-22">
                   <TextField
                     id={`start-${row.key}`}
                     label="開始"
-                    type="time"
-                    required
-                    value={row.startsAt}
-                    onChange={(startsAt) => update(row.key, { startsAt })}
-                    error={errorOf("starts_at")}
-                  />
-                </div>
-                <div className="min-w-0 flex-1 @2xl:w-28 @2xl:flex-none">
-                  <TextField
-                    id={`end-${row.key}`}
-                    label="終了"
-                    type="time"
-                    required
-                    value={row.endsAt}
-                    onChange={(endsAt) => update(row.key, { endsAt })}
-                    error={errorOf("ends_at")}
+                    disabled
+                    className="tabular-nums"
+                    value={startsAt && addSeconds(startsAt, times[index]?.start ?? 0)}
                   />
                 </div>
                 <div className="w-full min-w-0 @2xl:w-auto @2xl:flex-1">
@@ -118,15 +113,25 @@ export function EntryRows({ rows, startsAt, onChange, error }: Props) {
                     error={errorOf("singers")}
                   />
                 </div>
-                {overlaps.has(row.key) && (
-                  <p className="w-full text-sm text-warning @2xl:order-2">
-                    ほかの項目と時刻が重なっています。
-                  </p>
-                )}
+                <div className="w-full @2xl:w-44">
+                  <DurationField
+                    id={`duration-${row.key}`}
+                    label="長さ"
+                    minutesOnly={row.isBreak}
+                    value={row.duration}
+                    onChange={(duration) => update(row.key, { duration })}
+                    error={errorOf("duration_seconds")}
+                  />
+                </div>
               </Row>
             );
           })}
         </RowList>
+      )}
+      {rows.length > 0 && end && (
+        <p className={cn("tabular-nums", late && "text-warning")}>
+          {end}に終わります。{late && `カラオケの終了時刻（${endsAt}）を過ぎています。`}
+        </p>
       )}
       <div className="flex flex-wrap gap-3">
         <Button type="button" variant="outline" onClick={() => add(false)}>

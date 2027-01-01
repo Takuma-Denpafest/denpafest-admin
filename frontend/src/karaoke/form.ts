@@ -1,31 +1,32 @@
 import { create } from "@bufbuild/protobuf";
 import { v7 as uuidv7 } from "uuid";
 import { type KaraokeContent, KaraokeContentSchema } from "@/gen/denpafest/admin/v1/karaoke_pb";
+import { type Duration, toDuration, toSeconds } from "./duration";
 
 export type EntryRow = {
   key: string;
-  startsAt: string;
-  endsAt: string;
   /** 休憩なら、曲名などは使わない */
   isBreak: boolean;
+  duration: Duration;
   title: string;
   artist: string;
   /** 「、」で区切った名前 */
   singers: string;
 };
 
-export type KaraokeForm = Omit<KaraokeContent, "$typeName" | "$unknown" | "entries"> & {
-  entries: EntryRow[];
-};
+export type KaraokeForm = Omit<
+  KaraokeContent,
+  "$typeName" | "$unknown" | "changeoverSeconds" | "entries"
+> & { changeover: Duration; entries: EntryRow[] };
 
-export function toForm(content: KaraokeContent): KaraokeForm {
+export function toForm({ changeoverSeconds, entries, ...content }: KaraokeContent): KaraokeForm {
   return {
     ...content,
-    entries: content.entries.map(({ startsAt, endsAt, song }) => ({
+    changeover: toDuration(changeoverSeconds),
+    entries: entries.map(({ durationSeconds, song }) => ({
       key: uuidv7(),
-      startsAt,
-      endsAt,
       isBreak: !song,
+      duration: toDuration(durationSeconds),
       title: song?.title ?? "",
       artist: song?.artist ?? "",
       singers: song?.singers.join("、") ?? "",
@@ -34,7 +35,7 @@ export function toForm(content: KaraokeContent): KaraokeForm {
 }
 
 export function toContent(form: KaraokeForm): KaraokeContent {
-  const { title, description, organizationId, locationId, date, startsAt, endsAt, entries } = form;
+  const { title, description, organizationId, locationId, date, startsAt, endsAt } = form;
   return create(KaraokeContentSchema, {
     title,
     description,
@@ -43,9 +44,9 @@ export function toContent(form: KaraokeForm): KaraokeContent {
     date,
     startsAt,
     endsAt,
-    entries: sorted(entries).map(({ startsAt, endsAt, isBreak, title, artist, singers }) => ({
-      startsAt,
-      endsAt,
+    changeoverSeconds: toSeconds(form.changeover),
+    entries: form.entries.map(({ isBreak, duration, title, artist, singers }) => ({
+      durationSeconds: toSeconds(duration),
       song: isBreak ? undefined : { title, artist, singers: splitNames(singers) },
     })),
   });
@@ -56,21 +57,4 @@ export function splitNames(text: string) {
     .split(/[、,，]/)
     .map((name) => name.trim())
     .filter(Boolean);
-}
-
-/** サーバーと同じ順に並べる。入力の途中の並びは変えない。 */
-export function sorted(rows: EntryRow[]) {
-  const order = ({ startsAt, endsAt }: EntryRow) => `${startsAt} ${endsAt}`;
-  return rows.toSorted((a, b) => (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0));
-}
-
-/** ほかの行が終わる前に始まる行の `key` */
-export function overlapping(rows: EntryRow[]) {
-  const keys = new Set<string>();
-  let end = "";
-  for (const { key, startsAt, endsAt } of sorted(rows.filter((row) => row.startsAt))) {
-    if (startsAt < end) keys.add(key);
-    if (endsAt > end) end = endsAt;
-  }
-  return keys;
 }

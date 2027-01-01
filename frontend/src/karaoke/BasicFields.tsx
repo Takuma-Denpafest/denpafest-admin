@@ -3,6 +3,8 @@ import { getRouteApi } from "@tanstack/react-router";
 import { SelectField } from "@/components/SelectField";
 import { TextField } from "@/components/TextField";
 import { OrganizationService } from "@/gen/denpafest/admin/v1/organization_pb";
+import { DurationField } from "./DurationField";
+import type { Duration } from "./duration";
 
 const route = getRouteApi("/$year");
 
@@ -13,6 +15,7 @@ export type Basics = {
   date: string;
   startsAt: string;
   endsAt: string;
+  changeover: Duration;
 };
 
 type Props = {
@@ -87,6 +90,13 @@ export function BasicFields({ value, onChange, errorOf }: Props) {
             />
           </div>
         </div>
+        <DurationField
+          id="changeover"
+          label="交代時間"
+          value={value.changeover}
+          onChange={(changeover) => onChange({ changeover })}
+          error={errorOf("changeover_seconds")}
+        />
       </div>
     </>
   );

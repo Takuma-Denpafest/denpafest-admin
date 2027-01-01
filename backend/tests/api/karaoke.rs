@@ -35,9 +35,9 @@ async fn save(client: &Client, changes: Value) -> Reply {
     client.call("KaraokeService/UpdateKaraoke", request).await
 }
 
-fn song(starts_at: &str, ends_at: &str, singers: &[&str]) -> Value {
+fn song(seconds: i32, singers: &[&str]) -> Value {
     let song = json!({ "title": "校歌", "artist": "電波高校", "singers": singers });
-    json!({ "startsAt": starts_at, "endsAt": ends_at, "song": song })
+    json!({ "durationSeconds": seconds, "song": song })
 }
 
 #[tokio::test]
@@ -55,9 +55,15 @@ async fn the_program_is_published_in_order() {
     let reply = s.admin.call(create, json!({ "content": other })).await;
     assert_eq!(info(&reply).reason, ErrorReason::Conflict);
 
-    let rest = json!({ "startsAt": "13:10", "endsAt": "13:20" });
-    let entries = json!([rest, song("13:00", "13:10", &["山田", " 佐藤 "])]);
-    save(&s.admin, json!({ "entries": entries })).await.ok();
+    // 交代時間は曲と曲の間だけに入り、休憩の前後には入らない。
+    let entries = json!([
+        song(272, &["山田", " 佐藤 "]),
+        song(200, &["鈴木"]),
+        { "durationSeconds": 600 },
+        song(180, &["高橋"]),
+    ]);
+    let changes = json!({ "changeoverSeconds": 90, "entries": entries });
+    save(&s.admin, changes).await.ok();
     publisher.publish(None).await.unwrap().unwrap();
     let file = storage.files()["json/karaoke.json"].clone();
     assert_eq!(file["event"]["org_name"], "模擬店A");
@@ -69,22 +75,28 @@ async fn the_program_is_published_in_order() {
             "ends_at": "2027-11-05T15:00:00+09:00",
         }])
     );
-    assert_eq!(
-        file["entries"],
-        json!([
-            {
-                "type": "song",
-                "starts_at": "2027-11-05T13:00:00+09:00",
-                "ends_at": "2027-11-05T13:10:00+09:00",
-                "title": "校歌", "artist": "電波高校", "singers": ["山田", "佐藤"],
-            },
-            {
-                "type": "break",
-                "starts_at": "2027-11-05T13:10:00+09:00",
-                "ends_at": "2027-11-05T13:20:00+09:00",
-            },
-        ])
-    );
+    let times: Vec<_> = file["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            let time = |key: &str| entry[key].as_str().unwrap()[11..19].to_owned();
+            (
+                entry["type"].as_str().unwrap(),
+                time("starts_at"),
+                time("ends_at"),
+            )
+        })
+        .collect();
+    let expected = [
+        ("song", "13:00:00", "13:04:32"),
+        ("song", "13:06:02", "13:09:22"),
+        ("break", "13:09:22", "13:19:22"),
+        ("song", "13:19:22", "13:22:22"),
+    ]
+    .map(|(kind, starts_at, ends_at)| (kind, starts_at.to_owned(), ends_at.to_owned()));
+    assert_eq!(times, expected);
+    assert_eq!(file["entries"][0]["singers"], json!(["山田", "佐藤"]));
     let before = get(&s.admin).await;
     assert_eq!(before["liveState"], "LIVE_STATE_LIVE");
 
@@ -128,17 +140,32 @@ async fn times_and_references_are_checked() {
             ErrorReason::EndsBeforeStart,
         ),
         (
-            json!({ "entries": [song("13:10", "13:00", &["山田"])] }),
-            "entries.0.ends_at",
-            ErrorReason::EndsBeforeStart,
+            json!({ "changeoverSeconds": -1 }),
+            "changeover_seconds",
+            ErrorReason::InvalidValue,
         ),
         (
-            json!({ "entries": [song("12:50", "13:10", &["山田"])] }),
-            "entries.0.starts_at",
-            ErrorReason::OutsideKaraokeHours,
+            json!({ "entries": [song(0, &["山田"])] }),
+            "entries.0.duration_seconds",
+            ErrorReason::Required,
         ),
         (
-            json!({ "entries": [song("13:00", "13:10", &[" "])] }),
+            json!({ "entries": [{ "durationSeconds": 90 }] }),
+            "entries.0.duration_seconds",
+            ErrorReason::InvalidValue,
+        ),
+        (
+            json!({ "changeoverSeconds": 1, "entries": [song(3600, &["山田"]), song(3600, &["佐藤"])] }),
+            "entries.1.duration_seconds",
+            ErrorReason::AfterKaraokeEnds,
+        ),
+        (
+            json!({ "endsAt": "23:59", "entries": [song(21600, &["山田"]), song(21600, &["佐藤"])] }),
+            "entries.1.duration_seconds",
+            ErrorReason::AfterKaraokeEnds,
+        ),
+        (
+            json!({ "entries": [song(60, &[" "])] }),
             "entries.0.singers",
             ErrorReason::Required,
         ),

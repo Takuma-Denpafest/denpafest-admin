@@ -354,28 +354,19 @@ const SPONSORS: [Sponsor; 3] = [
 /// 曲名、アーティスト、歌う人
 type Song = (&'static str, &'static str, &'static [&'static str]);
 
-/// 開始、終了、曲。休憩なら曲は空
-const KARAOKE: [(&str, &str, Option<Song>); 4] = [
+/// 長さ（秒）と曲。休憩なら曲は空
+const KARAOKE: [(i32, Option<Song>); 4] = [
+    (272, Some(("見本の歌", "見本バンド", &["見本 花子"]))),
     (
-        "13:00",
-        "13:05",
-        Some(("見本の歌", "見本バンド", &["見本 花子"])),
-    ),
-    (
-        "13:05",
-        "13:10",
+        225,
         Some((
             "みんなの歌",
             "見本合唱団",
             &["見本 一郎", "見本 二郎", "見本 三郎"],
         )),
     ),
-    ("13:10", "13:20", None),
-    (
-        "13:20",
-        "13:25",
-        Some(("最後の歌", "見本バンド", &["見本 太郎"])),
-    ),
+    (600, None),
+    (318, Some(("最後の歌", "見本バンド", &["見本 太郎"]))),
 ];
 
 const OUTBOUND: [[&str; 3]; 2] = [["09:00", "09:08", "09:20"], ["11:00", "11:08", "11:20"]];
@@ -535,11 +526,11 @@ async fn add_samples(admin: &Admin) -> anyhow::Result<()> {
 async fn add_karaoke(admin: &Admin, organization: &str, location: &str) -> anyhow::Result<()> {
     let entries: Vec<_> = KARAOKE
         .iter()
-        .map(|(starts_at, ends_at, song)| {
+        .map(|(duration, song)| {
             let song = song.map(|(title, artist, singers)| {
                 json!({ "title": title, "artist": artist, "singers": singers })
             });
-            json!({ "startsAt": starts_at, "endsAt": ends_at, "song": song })
+            json!({ "durationSeconds": duration, "song": song })
         })
         .collect();
     let content = json!({
@@ -550,6 +541,7 @@ async fn add_karaoke(admin: &Admin, organization: &str, location: &str) -> anyho
         "date": DAYS[1].0,
         "startsAt": "13:00",
         "endsAt": "14:30",
+        "changeoverSeconds": 60,
         "entries": entries,
     });
     let body = json!({ "content": content });

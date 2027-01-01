@@ -37,17 +37,18 @@ message KaraokeContent {
   // HH:MM
   string starts_at = 6;
   string ends_at = 7;
-  // 早い順に返す
-  repeated KaraokeEntry entries = 8;
+  // 曲と曲の間に毎回入る、入れ替わりの時間。休憩の前後には入らない
+  int32 changeover_seconds = 8;
+  // 進行の順。各行の時刻は、starts_atから順に足して決まる
+  repeated KaraokeEntry entries = 9;
 }
 
 // 進行の1行
 message KaraokeEntry {
-  // HH:MM
-  string starts_at = 1;
-  string ends_at = 2;
+  // 曲か休憩の長さ。休憩は1分単位
+  int32 duration_seconds = 1;
   // 休憩なら空
-  KaraokeSong song = 3;
+  KaraokeSong song = 2;
 }
 
 message KaraokeSong {

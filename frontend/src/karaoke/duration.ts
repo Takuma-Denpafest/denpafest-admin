@@ -1,21 +1,25 @@
-/** 長さの入力の途中。消して打ち直せるように文字で持つ。空は0と同じ */
-export type Duration = { minutes: string; seconds: string };
+/** 入力できる形。「5:30」のほか、「:」を打ちにくいスマホのために「530」も受ける。「5」は5分 */
+export const durationPattern =
+  "[0-9０-９]{1,3}[:：][0-5０-５][0-9０-９]|[0-9０-９]{1,2}|[0-9０-９]{1,2}[0-5０-５][0-9０-９]";
 
-export function toDuration(total: number): Duration {
-  if (total === 0) return { minutes: "", seconds: "" };
-  return { minutes: String(Math.floor(total / 60)), seconds: String(total % 60) };
+/** 秒数を「5:30」の形にする。0は空にする。 */
+export function toDuration(total: number) {
+  return total === 0 ? "" : `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
-export function toSeconds({ minutes, seconds }: Duration) {
-  return Number(minutes) * 60 + Number(seconds);
+/** 空や、入力の途中で読めないものは0にする。 */
+export function toSeconds(text: string) {
+  if (!new RegExp(`^(?:${durationPattern})$`).test(text)) return 0;
+  const digits = text.normalize("NFKC").replace(":", "");
+  return digits.length <= 2
+    ? Number(digits) * 60
+    : Number(digits.slice(0, -2)) * 60 + Number(digits.slice(-2));
 }
 
 /** 「4分32秒」の形にする。 */
 export function formatDuration(total: number) {
-  const { minutes, seconds } = toDuration(total);
-  return [Number(minutes) && `${minutes}分`, Number(seconds) && `${seconds}秒`]
-    .filter(Boolean)
-    .join("");
+  const [minutes, seconds] = [Math.floor(total / 60), total % 60];
+  return [minutes && `${minutes}分`, seconds && `${seconds}秒`].filter(Boolean).join("");
 }
 
 /** 各行の始まりと終わりを、大会の開始からの秒数で出す。サーバーの `KaraokeContent::schedule` と同じ決め方 */

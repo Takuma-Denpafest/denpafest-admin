@@ -6,7 +6,7 @@ import { Row, RowDelete, RowList } from "@/components/RowList";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
 import { DurationField } from "./DurationField";
-import { addSeconds, schedule, toDuration, toSeconds } from "./duration";
+import { addSeconds, schedule, toSeconds } from "./duration";
 import type { EntryRow, KaraokeForm } from "./form";
 
 type Props = {
@@ -23,7 +23,7 @@ export function EntryRows({ form, onChange, error }: Props) {
   const add = (isBreak: boolean) =>
     onChange([
       ...rows,
-      { key: uuidv7(), isBreak, duration: toDuration(0), title: "", artist: "", singers: "" },
+      { key: uuidv7(), isBreak, duration: "", title: "", artist: "", singers: "" },
     ]);
   const times = schedule(
     rows.map(({ duration, isBreak }) => ({ seconds: toSeconds(duration), isBreak })),
@@ -113,11 +113,11 @@ export function EntryRows({ form, onChange, error }: Props) {
                     error={errorOf("singers")}
                   />
                 </div>
-                <div className="w-full @2xl:w-44">
+                <div className="w-full @2xl:w-24">
                   <DurationField
                     id={`duration-${row.key}`}
                     label="長さ"
-                    minutesOnly={row.isBreak}
+                    required
                     value={row.duration}
                     onChange={(duration) => update(row.key, { duration })}
                     error={errorOf("duration_seconds")}

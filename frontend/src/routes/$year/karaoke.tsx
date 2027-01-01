@@ -18,7 +18,7 @@ import {
   KaraokeService,
 } from "@/gen/denpafest/admin/v1/karaoke_pb";
 import { BasicFields, type Basics } from "@/karaoke/BasicFields";
-import { toDuration, toSeconds } from "@/karaoke/duration";
+import { toSeconds } from "@/karaoke/duration";
 import { EntryRows } from "@/karaoke/EntryRows";
 import { toContent, toForm } from "@/karaoke/form";
 
@@ -66,7 +66,7 @@ function NewKaraoke() {
     date: "",
     startsAt: "",
     endsAt: "",
-    changeover: toDuration(0),
+    changeover: "",
   };
   const [value, setValue] = useState<Basics>(empty);
   const client = useQueryClient();

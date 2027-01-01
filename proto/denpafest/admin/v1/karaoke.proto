@@ -45,7 +45,7 @@ message KaraokeContent {
 
 // 進行の1行
 message KaraokeEntry {
-  // 曲か休憩の長さ。休憩は1分単位
+  // 曲か休憩の長さ
   int32 duration_seconds = 1;
   // 休憩なら空
   KaraokeSong song = 2;

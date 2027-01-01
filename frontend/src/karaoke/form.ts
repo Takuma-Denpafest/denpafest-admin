@@ -1,13 +1,14 @@
 import { create } from "@bufbuild/protobuf";
 import { v7 as uuidv7 } from "uuid";
 import { type KaraokeContent, KaraokeContentSchema } from "@/gen/denpafest/admin/v1/karaoke_pb";
-import { type Duration, toDuration, toSeconds } from "./duration";
+import { toDuration, toSeconds } from "./duration";
 
 export type EntryRow = {
   key: string;
   /** 休憩なら、曲名などは使わない */
   isBreak: boolean;
-  duration: Duration;
+  /** 「5:30」の形 */
+  duration: string;
   title: string;
   artist: string;
   /** 「、」で区切った名前 */
@@ -17,7 +18,7 @@ export type EntryRow = {
 export type KaraokeForm = Omit<
   KaraokeContent,
   "$typeName" | "$unknown" | "changeoverSeconds" | "entries"
-> & { changeover: Duration; entries: EntryRow[] };
+> & { changeover: string; entries: EntryRow[] };
 
 export function toForm({ changeoverSeconds, entries, ...content }: KaraokeContent): KaraokeForm {
   return {

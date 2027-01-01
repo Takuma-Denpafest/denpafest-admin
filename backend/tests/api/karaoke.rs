@@ -150,7 +150,7 @@ async fn times_and_references_are_checked() {
             ErrorReason::Required,
         ),
         (
-            json!({ "entries": [{ "durationSeconds": 90 }] }),
+            json!({ "entries": [{ "durationSeconds": 21601 }] }),
             "entries.0.duration_seconds",
             ErrorReason::InvalidValue,
         ),

@@ -85,9 +85,6 @@ impl KaraokeContent {
                 format!("entries.{i}.duration_seconds"),
                 entry.duration_seconds,
             )?;
-            if entry.song.is_none() && entry.duration_seconds % 60 != 0 {
-                return fail("duration_seconds", ErrorReason::InvalidValue);
-            }
             let Some(song) = &entry.song else { continue };
             check_name(&format!("entries.{i}.title"), &song.title)?;
             check_name(&format!("entries.{i}.artist"), &song.artist)?;

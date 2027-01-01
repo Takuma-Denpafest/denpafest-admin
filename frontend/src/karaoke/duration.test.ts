@@ -20,11 +20,11 @@ test("交代時間は曲と曲の間だけに入る", () => {
   ]);
 });
 
-test("長さを分と秒に分け、元に戻す", () => {
-  expect(toDuration(272)).toEqual({ minutes: "4", seconds: "32" });
-  expect(toSeconds(toDuration(272))).toBe(272);
-  expect(toSeconds({ minutes: "", seconds: "45" })).toBe(45);
-  expect([formatDuration(272), formatDuration(600), formatDuration(45), formatDuration(0)]).toEqual(
-    ["4分32秒", "10分", "45秒", ""],
-  );
+test("長さの入力を秒数にする", () => {
+  const seconds = ["5:30", "５：３０", "530", "5", "0:45", "12:05", ""].map(toSeconds);
+  expect(seconds).toEqual([330, 330, 330, 300, 45, 725, 0]);
+  // 読めないもの
+  expect(["5:3", "5:60", "590", "abc"].map(toSeconds)).toEqual([0, 0, 0, 0]);
+  expect([330, 600, 45, 0].map(toDuration)).toEqual(["5:30", "10:00", "0:45", ""]);
+  expect([272, 600, 45, 0].map(formatDuration)).toEqual(["4分32秒", "10分", "45秒", ""]);
 });

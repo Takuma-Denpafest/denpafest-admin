@@ -1,0 +1,114 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/content.proto";
+import "denpafest/admin/v1/options.proto";
+
+// 協賛企業
+service SponsorService {
+  // 表示順に返す。
+  rpc ListSponsors(ListSponsorsRequest) returns (ListSponsorsResponse) {
+    option (access).action = "listSponsors";
+  }
+  rpc GetSponsor(GetSponsorRequest) returns (GetSponsorResponse) {
+    option (access).action = "viewSponsor";
+  }
+  // 企業名だけの下書きを末尾に加える。同じIDで送り直しても1つしか作らない。
+  rpc CreateSponsor(CreateSponsorRequest) returns (CreateSponsorResponse) {
+    option (access).action = "createSponsor";
+  }
+  // まとめて置き換える。
+  rpc UpdateSponsor(UpdateSponsorRequest) returns (UpdateSponsorResponse) {
+    option (access).action = "editSponsor";
+  }
+  rpc DeleteSponsor(DeleteSponsorRequest) returns (DeleteSponsorResponse) {
+    option (access).action = "deleteSponsor";
+  }
+  // 表示順を変える。
+  rpc ReorderSponsors(ReorderSponsorsRequest) returns (ReorderSponsorsResponse) {
+    option (access).action = "reorderSponsors";
+  }
+}
+
+// 協賛企業の内容。1回の保存と、変更履歴の単位。企業名のほかは、なければ空
+message SponsorContent {
+  string name = 1;
+  string name_en = 2;
+  // 企業サイト
+  string url = 3;
+  // 事業内容
+  string business = 4;
+  string banner_image_id = 5;
+  // ここから下は、企業からのメッセージ
+  string person_name = 6;
+  string person_role = 7;
+  string person_photo_id = 8;
+  // 見出しの一言
+  string catch = 9;
+  // 原体験
+  string origin = 10;
+  // 事業紹介
+  string business_intro = 11;
+  // 大切にしていること
+  string belief = 12;
+  // 学生への一言
+  string to_students = 13;
+  PublishStatus status = 14;
+}
+
+message ListSponsorsRequest {}
+
+message ListSponsorsResponse {
+  message Item {
+    string id = 1;
+    string name = 2;
+    string url = 3;
+    PublishStatus status = 4;
+    LiveState live_state = 5;
+  }
+  repeated Item items = 1;
+  bool can_edit = 2;
+}
+
+message GetSponsorRequest {
+  string id = 1;
+}
+
+message GetSponsorResponse {
+  uint64 version = 1;
+  SponsorContent content = 2;
+  LiveState live_state = 3;
+  bool can_edit = 4;
+}
+
+message CreateSponsorRequest {
+  // 画面側で作るUUID
+  string id = 1;
+  string name = 2;
+}
+
+message CreateSponsorResponse {}
+
+message UpdateSponsorRequest {
+  string id = 1;
+  // 編集を始めたときの版番号
+  uint64 version = 2;
+  SponsorContent content = 3;
+}
+
+message UpdateSponsorResponse {}
+
+message DeleteSponsorRequest {
+  string id = 1;
+  uint64 version = 2;
+}
+
+message DeleteSponsorResponse {}
+
+message ReorderSponsorsRequest {
+  // 年度のすべての協賛企業を、新しい順に並べたもの
+  repeated string ids = 1;
+}
+
+message ReorderSponsorsResponse {}

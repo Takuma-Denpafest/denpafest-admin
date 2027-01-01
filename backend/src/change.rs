@@ -157,6 +157,16 @@ impl Change<'_> {
         }
     }
 
+    /// 年度に1つだけのデータを追加する。対象のIDには年度のIDを使う。
+    pub async fn create_only<E: Entity>(&mut self, content: E) -> Result<(), AppError> {
+        let id = self.festival_id;
+        match E::load(self, id).await? {
+            // ほかの人が先に作っていた。
+            Some((_, existing)) if existing != content => Err(AppError::Conflict),
+            _ => self.create(id, content).await,
+        }
+    }
+
     /// 開いたときの版から変わっていなければ置き換え、新しい版番号を返す。
     pub async fn update<E: Entity>(
         &mut self,

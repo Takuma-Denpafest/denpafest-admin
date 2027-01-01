@@ -56,4 +56,7 @@ pub enum EntityType {
     Sync,
     Event,
     News,
+    Sponsor,
+    Karaoke,
+    Bus,
 }

@@ -7,7 +7,8 @@ use crate::{
     credential,
     error::AppError,
     model::{
-        Booth, Credential, EntityType, Event, LoginSession, News, Organization, OrganizationType,
+        Booth, Credential, EntityType, Event, Karaoke, LoginSession, News, Organization,
+        OrganizationType,
     },
     proto::denpafest::admin::v1::ErrorReason,
 };
@@ -98,11 +99,16 @@ impl Entity for OrganizationContent {
         let news = News::filter_by_organization_id(id)
             .exec(&mut change.tx)
             .await?;
+        let karaoke = Karaoke::filter_by_organization_id(id)
+            .first()
+            .exec(&mut change.tx)
+            .await?;
         let booth = booth.into_iter().map(|booth| booth.name);
         let events = events.into_iter().map(|event| event.title);
         Ok(booth
             .chain(events)
             .chain(news.into_iter().map(|news| news.title))
+            .chain(karaoke.map(|karaoke| karaoke.title))
             .collect())
     }
 

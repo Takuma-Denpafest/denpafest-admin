@@ -8,12 +8,15 @@
 
 mod audit;
 mod booth;
+mod bus;
 mod event;
 mod festival;
 mod festival_day;
 mod image;
+mod karaoke;
 mod login;
 mod news;
+mod sponsor;
 mod status;
 mod storage;
 mod support;

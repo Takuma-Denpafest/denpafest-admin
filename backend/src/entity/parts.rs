@@ -1,4 +1,4 @@
-//! 出展、企画、お知らせに共通する項目の検査
+//! いくつかの種類のデータに共通する項目の検査
 
 use std::collections::{HashMap, HashSet};
 
@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::{
     change::Change,
     error::AppError,
-    model::{FestivalDay, Image, Location, Organization},
+    model::{Festival, FestivalDay, Image, Location, Organization, OrganizationType},
     proto::denpafest::admin::v1::ErrorReason,
 };
 
@@ -148,6 +148,47 @@ pub async fn use_image(
         return Err(AppError::invalid(field, ErrorReason::ImageNotFound));
     }
     Ok(())
+}
+
+/// 協賛企業のように、団体が持たないデータの写真。どの実行委員会がアップロードしたものでもよい。
+pub async fn use_admin_image(
+    change: &mut Change<'_>,
+    field: &'static str,
+    id: Uuid,
+) -> Result<(), AppError> {
+    let owner = match Image::filter_by_id(id).first().exec(&mut change.tx).await? {
+        Some(image) => {
+            Organization::filter_by_id(image.organization_id)
+                .filter(Organization::fields().festival_id().eq(change.festival_id))
+                .filter(
+                    Organization::fields()
+                        .org_type()
+                        .eq(OrganizationType::Admin),
+                )
+                .first()
+                .exec(&mut change.tx)
+                .await?
+        }
+        None => None,
+    };
+    let Some(owner) = owner else {
+        return Err(AppError::invalid(field, ErrorReason::ImageNotFound));
+    };
+    use_image(change, owner.id, field.to_owned(), id).await
+}
+
+/// 日付が開催年の中にあるかを確かめる。
+pub async fn check_year(
+    change: &mut Change<'_>,
+    field: &'static str,
+    date: Date,
+) -> Result<(), AppError> {
+    let festival = Festival::get_by_id(&mut change.tx, change.festival_id).await?;
+    if i32::from(date.year()) == festival.year {
+        Ok(())
+    } else {
+        Err(AppError::invalid(field, ErrorReason::OutsideFestivalYear))
+    }
 }
 
 /// 番号の順に並べた写真のID

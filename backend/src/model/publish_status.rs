@@ -1,4 +1,4 @@
-/// 出展、企画、お知らせを公開するか
+/// 出展、企画、お知らせなどを公開するか
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, toasty::Embed,
 )]

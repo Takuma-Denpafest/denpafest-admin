@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package denpafest.admin.v1;
+
+import "denpafest/admin/v1/content.proto";
+import "denpafest/admin/v1/options.proto";
+
+// カラオケ大会。年度に1つだけ
+service KaraokeService {
+  rpc GetKaraoke(GetKaraokeRequest) returns (GetKaraokeResponse) {
+    option (access).action = "viewKaraoke";
+  }
+  // 同じ内容で送り直しても失敗しない。
+  rpc CreateKaraoke(CreateKaraokeRequest) returns (CreateKaraokeResponse) {
+    option (access).action = "createKaraoke";
+  }
+  // 進行も含めて、まとめて置き換える。
+  rpc UpdateKaraoke(UpdateKaraokeRequest) returns (UpdateKaraokeResponse) {
+    option (access).action = "editKaraoke";
+  }
+  rpc DeleteKaraoke(DeleteKaraokeRequest) returns (DeleteKaraokeResponse) {
+    option (access).action = "deleteKaraoke";
+  }
+}
+
+// カラオケ大会の内容。1回の保存と、変更履歴の単位。下書きはなく、保存した内容が次の同期で公開される
+message KaraokeContent {
+  string title = 1;
+  // なければ空
+  string description = 2;
+  // 主催する団体
+  string organization_id = 3;
+  // 未定なら空
+  string location_id = 4;
+  // YYYY-MM-DD。開催日とは別に持つ
+  string date = 5;
+  // HH:MM
+  string starts_at = 6;
+  string ends_at = 7;
+  // 早い順に返す
+  repeated KaraokeEntry entries = 8;
+}
+
+// 進行の1行
+message KaraokeEntry {
+  // HH:MM
+  string starts_at = 1;
+  string ends_at = 2;
+  // 休憩なら空
+  KaraokeSong song = 3;
+}
+
+message KaraokeSong {
+  string title = 1;
+  string artist = 2;
+  // 歌う人。1人1要素
+  repeated string singers = 3;
+}
+
+message GetKaraokeRequest {}
+
+message GetKaraokeResponse {
+  // まだなければ、空と0
+  KaraokeContent content = 1;
+  uint64 version = 2;
+  LiveState live_state = 3;
+  bool can_edit = 4;
+}
+
+message CreateKaraokeRequest {
+  KaraokeContent content = 1;
+}
+
+message CreateKaraokeResponse {}
+
+message UpdateKaraokeRequest {
+  // 編集を始めたときの版番号
+  uint64 version = 1;
+  KaraokeContent content = 2;
+}
+
+message UpdateKaraokeResponse {}
+
+message DeleteKaraokeRequest {
+  uint64 version = 1;
+}
+
+message DeleteKaraokeResponse {}

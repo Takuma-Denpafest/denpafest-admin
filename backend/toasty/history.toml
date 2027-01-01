@@ -39,3 +39,8 @@ snapshot_name = "0006_snapshot.toml"
 id = 5206422117692981127
 name = "0007_add_timetable_and_festival_info.sql"
 snapshot_name = "0007_snapshot.toml"
+
+[[migrations]]
+id = 1048650399334851372
+name = "0008_create_sponsors_karaoke_and_bus.sql"
+snapshot_name = "0008_snapshot.toml"

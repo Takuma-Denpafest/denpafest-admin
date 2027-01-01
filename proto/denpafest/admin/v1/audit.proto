@@ -3,13 +3,16 @@ syntax = "proto3";
 package denpafest.admin.v1;
 
 import "denpafest/admin/v1/booth.proto";
+import "denpafest/admin/v1/bus.proto";
 import "denpafest/admin/v1/event.proto";
 import "denpafest/admin/v1/festival.proto";
 import "denpafest/admin/v1/festival_day.proto";
+import "denpafest/admin/v1/karaoke.proto";
 import "denpafest/admin/v1/location.proto";
 import "denpafest/admin/v1/news.proto";
 import "denpafest/admin/v1/options.proto";
 import "denpafest/admin/v1/organization.proto";
+import "denpafest/admin/v1/sponsor.proto";
 import "denpafest/admin/v1/sync.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -56,6 +59,9 @@ enum EntityType {
   ENTITY_TYPE_SYNC = 6;
   ENTITY_TYPE_EVENT = 7;
   ENTITY_TYPE_NEWS = 8;
+  ENTITY_TYPE_SPONSOR = 9;
+  ENTITY_TYPE_KARAOKE = 10;
+  ENTITY_TYPE_BUS = 11;
 }
 
 message Content {
@@ -68,6 +74,9 @@ message Content {
     EventContent event = 6;
     NewsContent news = 7;
     FestivalContent festival = 8;
+    SponsorContent sponsor = 9;
+    KaraokeContent karaoke = 10;
+    BusContent bus = 11;
   }
 }
 

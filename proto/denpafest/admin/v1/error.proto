@@ -66,6 +66,10 @@ enum ErrorReason {
   ERROR_REASON_SESSIONS_CHANGED = 30;
   // 開催日を変えると、時刻がはみ出す出展か企画がある。related にその名前を入れる
   ERROR_REASON_SESSIONS_OUTSIDE = 31;
+  // カラオケ大会の時間からはみ出している
+  ERROR_REASON_OUTSIDE_KARAOKE_HOURS = 32;
+  // バスが、前の停留所より早い時刻に着くことになっている
+  ERROR_REASON_BEFORE_PREVIOUS_STOP = 33;
 }
 
 // ConnectのエラーのdetailsにAPIが必ず1つ入れる。

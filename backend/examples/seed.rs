@@ -318,6 +318,69 @@ const NEWS: [News; 4] = [
     },
 ];
 
+struct Sponsor {
+    name: &'static str,
+    url: &'static str,
+    business: &'static str,
+    /// バナーと、企業からのメッセージの有無
+    has_message: bool,
+    published: bool,
+}
+
+const SPONSORS: [Sponsor; 3] = [
+    Sponsor {
+        name: "見本電機株式会社",
+        url: "https://example.com/",
+        business: "電子部品の設計と製造",
+        has_message: true,
+        published: true,
+    },
+    Sponsor {
+        name: "見本商店",
+        url: "",
+        business: "",
+        has_message: false,
+        published: true,
+    },
+    Sponsor {
+        name: "見本ソフトウェア合同会社",
+        url: "https://example.com/software",
+        business: "業務用アプリの開発",
+        has_message: false,
+        published: false,
+    },
+];
+
+/// 曲名、アーティスト、歌う人
+type Song = (&'static str, &'static str, &'static [&'static str]);
+
+/// 開始、終了、曲。休憩なら曲は空
+const KARAOKE: [(&str, &str, Option<Song>); 4] = [
+    (
+        "13:00",
+        "13:05",
+        Some(("見本の歌", "見本バンド", &["見本 花子"])),
+    ),
+    (
+        "13:05",
+        "13:10",
+        Some((
+            "みんなの歌",
+            "見本合唱団",
+            &["見本 一郎", "見本 二郎", "見本 三郎"],
+        )),
+    ),
+    ("13:10", "13:20", None),
+    (
+        "13:20",
+        "13:25",
+        Some(("最後の歌", "見本バンド", &["見本 太郎"])),
+    ),
+];
+
+const OUTBOUND: [[&str; 3]; 2] = [["09:00", "09:08", "09:20"], ["11:00", "11:08", "11:20"]];
+const INBOUND: [[&str; 3]; 2] = [["12:00", "12:12", "12:20"], ["16:10", "16:22", "16:30"]];
+
 async fn add_samples(admin: &Admin) -> anyhow::Result<()> {
     let info = admin.call("FestivalService/GetFestival", json!({})).await?;
     let mut content = info["content"].clone();
@@ -442,6 +505,77 @@ async fn add_samples(admin: &Admin) -> anyhow::Result<()> {
         });
         admin.add("News", draft, content).await?;
     }
+    for sponsor in &SPONSORS {
+        let (mut banner, mut photo) = (String::new(), String::new());
+        if sponsor.has_message {
+            banner = upload(own, (1600, 400)).await?;
+            photo = upload(own, (900, 900)).await?;
+        }
+        let text = |text: &'static str| if sponsor.has_message { text } else { "" };
+        let content = json!({
+            "url": sponsor.url,
+            "business": sponsor.business,
+            "status": status(sponsor.published),
+            "bannerImageId": banner,
+            "personName": text("見本 太郎"),
+            "personRole": text("代表取締役"),
+            "personPhotoId": photo,
+            "catch": text("まず手を動かしてみよう"),
+            "origin": text("子どものころに、壊れたラジオを直したのが始まりです。"),
+            "toStudents": text("失敗をたくさんしてください。"),
+        });
+        admin
+            .add("Sponsor", json!({ "name": sponsor.name }), content)
+            .await?;
+    }
+    add_karaoke(admin, own, &locations[2]).await?;
+    add_bus(admin, &days).await
+}
+
+async fn add_karaoke(admin: &Admin, organization: &str, location: &str) -> anyhow::Result<()> {
+    let entries: Vec<_> = KARAOKE
+        .iter()
+        .map(|(starts_at, ends_at, song)| {
+            let song = song.map(|(title, artist, singers)| {
+                json!({ "title": title, "artist": artist, "singers": singers })
+            });
+            json!({ "startsAt": starts_at, "endsAt": ends_at, "song": song })
+        })
+        .collect();
+    let content = json!({
+        "title": "カラオケ大会",
+        "description": "飛び入りの参加も歓迎します。",
+        "organizationId": organization,
+        "locationId": location,
+        "date": DAYS[1].0,
+        "startsAt": "13:00",
+        "endsAt": "14:30",
+        "entries": entries,
+    });
+    let body = json!({ "content": content });
+    admin.call("KaraokeService/CreateKaraoke", body).await?;
+    Ok(())
+}
+
+async fn add_bus(admin: &Admin, days: &[String]) -> anyhow::Result<()> {
+    let direction = |stops: [&str; 3], trips: &[[&str; 3]]| {
+        let trips: Vec<_> = days
+            .iter()
+            .flat_map(|day| {
+                trips
+                    .iter()
+                    .map(move |times| json!({ "festivalDayId": day, "times": times }))
+            })
+            .collect();
+        json!({ "stops": stops, "trips": trips })
+    };
+    let content = json!({
+        "name": "シャトルバス",
+        "outbound": direction(["駅前", "市役所前", "学校"], &OUTBOUND),
+        "inbound": direction(["学校", "市役所前", "駅前"], &INBOUND),
+    });
+    let body = json!({ "content": content });
+    admin.call("BusService/CreateBus", body).await?;
     Ok(())
 }
 

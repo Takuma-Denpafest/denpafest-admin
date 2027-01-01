@@ -105,11 +105,7 @@ function Editor({ id, booth }: { id: string; booth: GetBoothResponse }) {
   const [form, setForm] = useState(() => toForm(opened.content));
   const [message, setMessage] = useState("");
   const query = useQuery(BoothService.method.getBooth, { id }, { enabled: false });
-  const locations = useQuery(
-    LocationService.method.listLocations,
-    {},
-    { enabled: booth.canAssignLocation },
-  );
+  const locations = useQuery(LocationService.method.listLocations);
   const fields = useBoothFields();
   const update = useMutation(BoothService.method.updateBooth);
   const save = useSave({
@@ -128,6 +124,9 @@ function Editor({ id, booth }: { id: string; booth: GetBoothResponse }) {
   });
 
   const content = toContent(form);
+  const locationName = opened.content.locationId
+    ? locations.data?.items.find(({ id }) => id === opened.content.locationId)?.content?.name
+    : "未定";
   const dirty = changedFields(BoothContentSchema, opened.content, content).length > 0;
   useUnsavedWarning(dirty);
 
@@ -195,12 +194,8 @@ function Editor({ id, booth }: { id: string; booth: GetBoothResponse }) {
             />
           </div>
         ) : (
-          <div className="flex flex-col gap-1 text-sm">
-            <span className="font-medium">場所</span>
-            <span>
-              {fields.find(({ key }) => key === "locationId")?.show(opened.content)}
-              <span className="text-muted-foreground">（実行委員が決めます）</span>
-            </span>
+          <div className="max-w-xs">
+            <TextField id="location" label="場所" disabled value={locationName ?? ""} />
           </div>
         )}
       </FormSection>

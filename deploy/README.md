@@ -25,7 +25,7 @@ e2e/             使い捨てのクラスタで、起動から復元まで確か
 
 - Kubernetes 1.35から1.37のクラスタ。既定のStorageClassと、LoadBalancerのServiceが使え、80番が空いていること
 - クラスタから、R2、ghcr.io、quay.io、Docker Hubへ出られること
-- 部品がすでに入っていれば、`k8s/platform/kustomization.yaml` から外す。同じ部品を2つ入れると壊れる
+- 部品がすでに入っていれば、`k8s/platform/kustomization.yaml` から外す。同じ部品を2つ入れると壊れる。k3sには、Gateway APIの型（`gateway-api.yaml`）が最初から入っている。Traefikも80番を使っているので、止めるか、ポートを変える
 - 公開用とは別の、非公開のR2のバケット。そのバケットだけを読み書きできるAPIトークンも作る
 - `read:packages` だけを付けた、GitHubの個人用アクセストークン（classic）
 

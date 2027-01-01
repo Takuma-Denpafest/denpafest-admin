@@ -4,4 +4,5 @@ resources:
   - cert-manager.yaml
   - cloudnative-pg.yaml
   - barman-cloud.yaml
+  - gateway-api.yaml
   - envoy-gateway.yaml

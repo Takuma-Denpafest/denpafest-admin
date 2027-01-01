@@ -17,7 +17,7 @@ retry() {
 
 step 'create a cluster'
 k3d cluster create e2e --image rancher/k3s:v1.37.4-k3s1 --registry-create registry:127.0.0.1:5000 \
-  --port 127.0.0.1:8080:80@loadbalancer --k3s-arg '--disable=traefik@server:*' \
+  --port 127.0.0.1:8080:80@loadbalancer --k3s-arg '--disable=traefik,gateway-api-crd@server:*' \
   --kubeconfig-update-default=false --wait
 k3d kubeconfig get e2e > "$KUBECONFIG"
 kubectl apply -f e2e/r2.yaml

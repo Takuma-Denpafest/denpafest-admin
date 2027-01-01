@@ -1,4 +1,3 @@
-import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Photo } from "@/image/Photo";
@@ -19,20 +18,22 @@ type Props = {
 export function MenuPhoto({ organizationId, name, id, onChange, error }: Props) {
   const upload = useUpload(organizationId);
   return (
-    <div className="flex max-w-40 flex-col gap-2">
-      <span className="text-sm font-medium">写真（任意）</span>
-      <div className="flex items-start">
+    <div className="flex w-28 flex-col gap-2">
+      <span data-slot="field-label" className="text-sm leading-snug font-medium">
+        写真（任意）
+      </span>
+      <div className="flex items-end">
         {id ? (
           <>
             <Photo id={id} alt={`${name}の写真`} className="size-16" />
             <Button
               type="button"
               variant="ghost"
-              size="icon-sm"
+              size="xs"
               aria-label={`${name}の写真を外す`}
               onClick={() => onChange("")}
             >
-              <XIcon />
+              外す
             </Button>
           </>
         ) : (

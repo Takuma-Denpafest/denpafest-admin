@@ -1,6 +1,7 @@
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
 import { v7 as uuidv7 } from "uuid";
 import type { ApiError } from "@/api/errors";
+import { Row, RowList } from "@/components/RowList";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
 import type { MenuRow } from "./form";
@@ -23,15 +24,48 @@ export function MenuRows({ organizationId, rows, onChange, error }: Props) {
   return (
     <>
       {rows.length > 0 && (
-        <ul className="flex flex-col gap-4">
+        <RowList>
           {rows.map((row, index) => {
             const errorOf = (field: string) =>
               error?.field === `menu.${index}.${field}` ? error.message : undefined;
             const name = row.name || `${index + 1}件目`;
             return (
-              <li
+              <Row
                 key={row.key}
-                className="flex flex-wrap items-start gap-3 border-b pb-4 last:border-b-0 last:pb-0"
+                title={`${index + 1}品目`}
+                actions={
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`${name}を上へ`}
+                      disabled={index === 0}
+                      onClick={() => move(row, index - 1)}
+                    >
+                      <ArrowUpIcon />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`${name}を下へ`}
+                      disabled={index === rows.length - 1}
+                      onClick={() => move(row, index + 1)}
+                    >
+                      <ArrowDownIcon />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`${name}を削除`}
+                      onClick={() => onChange((rows) => rows.filter(({ key }) => key !== row.key))}
+                    >
+                      <XIcon />
+                    </Button>
+                  </>
+                }
               >
                 <MenuPhoto
                   organizationId={organizationId}
@@ -40,7 +74,8 @@ export function MenuRows({ organizationId, rows, onChange, error }: Props) {
                   onChange={(imageId) => update(row.key, { imageId })}
                   error={errorOf("image_id")}
                 />
-                <div className="min-w-40 flex-2">
+                {/* 狭い幅では、写真と価格の欄（w-28）の右に並べる。 */}
+                <div className="w-[calc(100%-7.75rem)] @2xl:w-auto @2xl:min-w-36 @2xl:flex-2">
                   <TextField
                     id={`menu-name-${row.key}`}
                     label="名前"
@@ -67,7 +102,7 @@ export function MenuRows({ organizationId, rows, onChange, error }: Props) {
                     error={errorOf("price")}
                   />
                 </div>
-                <div className="min-w-40 flex-3">
+                <div className="w-[calc(100%-7.75rem)] @2xl:w-auto @2xl:min-w-36 @2xl:flex-3">
                   <TextField
                     id={`menu-description-${row.key}`}
                     label="説明（任意）"
@@ -78,41 +113,10 @@ export function MenuRows({ organizationId, rows, onChange, error }: Props) {
                     error={errorOf("description")}
                   />
                 </div>
-                <div className="flex self-end sm:self-start sm:pt-7">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`${name}を上へ`}
-                    disabled={index === 0}
-                    onClick={() => move(row, index - 1)}
-                  >
-                    <ArrowUpIcon />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`${name}を下へ`}
-                    disabled={index === rows.length - 1}
-                    onClick={() => move(row, index + 1)}
-                  >
-                    <ArrowDownIcon />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`${name}を削除`}
-                    onClick={() => onChange((rows) => rows.filter(({ key }) => key !== row.key))}
-                  >
-                    <XIcon />
-                  </Button>
-                </div>
-              </li>
+              </Row>
             );
           })}
-        </ul>
+        </RowList>
       )}
       <Button
         type="button"

@@ -1,5 +1,6 @@
 import { useQuery } from "@connectrpc/connect-query";
 import type { ReactNode } from "react";
+import { ColorChip } from "@/components/ColorChip";
 import type { BoothContent } from "@/gen/denpafest/admin/v1/booth_pb";
 import type { PublishStatus, Session } from "@/gen/denpafest/admin/v1/content_pb";
 import type { EventContent } from "@/gen/denpafest/admin/v1/event_pb";
@@ -48,13 +49,7 @@ export const festivalDayFields: ContentField<FestivalDayContent>[] = [
         key: JSON.stringify([startsAt, label, color]),
         node: (
           <span className="flex items-center gap-2">
-            <span
-              role="img"
-              aria-label={`色 ${color}`}
-              title={color}
-              className="size-4 shrink-0 rounded-sm border"
-              style={{ backgroundColor: color }}
-            />
+            <ColorChip color={color} />
             <span className="tabular-nums">{startsAt}</span>
             <span className="min-w-0 wrap-anywhere">{label}</span>
           </span>

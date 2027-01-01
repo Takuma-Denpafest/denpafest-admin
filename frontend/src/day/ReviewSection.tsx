@@ -141,7 +141,7 @@ function Row({ row, next, review }: { row: ReviewRow; next: Hours; review: Revie
         <ArrowRightIcon aria-hidden className="size-4 text-muted-foreground" />
         <NativeSelect
           aria-label={`${label}の直し方`}
-          className="w-52"
+          className="w-full sm:w-52"
           value={choice.plan}
           onChange={({ target }) => {
             const plan = target.value as keyof Plans | "manual";

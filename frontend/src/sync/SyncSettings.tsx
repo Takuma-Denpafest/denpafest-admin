@@ -12,18 +12,18 @@ export function SyncSettings({ status }: Props) {
   const { settings } = status;
   return (
     <FormSection title="設定">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex items-center gap-3">
         <div className="mr-auto">
           <h3 className="font-medium">同期の間隔</h3>
           <p>{settings?.intervalMinutes}分</p>
         </div>
         <EditInterval status={status} />
       </div>
-      <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+      <div className="flex items-center gap-3 border-t pt-4">
         <div className="mr-auto min-w-0">
           <h3 className="font-medium">同期先</h3>
           {settings?.endpoint ? (
-            <dl className="grid grid-cols-[max-content_1fr] gap-x-8 gap-y-1">
+            <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 sm:gap-x-8">
               <dt className="text-muted-foreground">エンドポイント</dt>
               <dd className="wrap-anywhere">{settings.endpoint}</dd>
               <dt className="text-muted-foreground">バケット</dt>

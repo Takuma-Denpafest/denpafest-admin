@@ -19,6 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDay } from "@/content/dates";
+import { TimetablePanel } from "@/day/TimetablePanel";
 import {
   FestivalDayService,
   type ListFestivalDaysResponse_Item,
@@ -38,22 +39,35 @@ function DayList() {
         <p>開催日はまだありません。追加すると、出展の営業時間を入力できます。</p>
       )}
       {items.length > 0 && (
-        <Panel>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>日付</TableHead>
-                <TableHead className="@max-sm:hidden">開場時間</TableHead>
-                <TableHead className="w-full">タイムテーブル</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => (
-                <DayRow key={item.id} item={item} />
-              ))}
-            </TableBody>
-          </Table>
-        </Panel>
+        <>
+          <Panel>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>日付</TableHead>
+                  <TableHead className="@max-sm:hidden">開場時間</TableHead>
+                  <TableHead className="w-full">タイムテーブル</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => (
+                  <DayRow key={item.id} item={item} />
+                ))}
+              </TableBody>
+            </Table>
+          </Panel>
+          <section className="flex flex-col gap-4">
+            <h2 className="text-lg font-semibold">タイムテーブル</h2>
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              {items.map(
+                ({ id, content }) =>
+                  content && (
+                    <TimetablePanel key={id} id={id} content={content} canEdit={canEdit} />
+                  ),
+              )}
+            </div>
+          </section>
+        </>
       )}
     </>
   );

@@ -41,7 +41,7 @@ export function ListFilters({ search, placeholder, onChange }: FiltersProps) {
         type="search"
         aria-label={placeholder}
         placeholder={placeholder}
-        className="max-w-xs"
+        className="sm:max-w-xs"
         value={search.q ?? ""}
         onChange={(event) => onChange({ ...search, q: event.target.value || undefined })}
       />

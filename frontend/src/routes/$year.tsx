@@ -9,6 +9,7 @@ import { LoadError } from "@/components/LoadError";
 import { Page } from "@/components/Page";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ToastProvider } from "@/components/ui/toast";
 
 export const Route = createFileRoute("/$year")({
   beforeLoad: async ({ context: { queryClient }, params: { year }, location }) => {
@@ -45,20 +46,22 @@ function AppLayout() {
   if (!session.data) return null;
 
   return (
-    <SidebarProvider>
-      <div className="print:hidden">
-        <AppSidebar />
-      </div>
-      <div className="min-w-0 flex-1">
-        <header className="flex items-center gap-2 border-b px-4 py-2 md:hidden print:hidden">
-          <SidebarTrigger />
-          <span className="truncate text-sm font-medium">{session.data.festival?.name}</span>
-        </header>
-        <Page>
-          <Outlet />
-        </Page>
-      </div>
-      <SessionExpiredDialog />
-    </SidebarProvider>
+    <ToastProvider>
+      <SidebarProvider>
+        <div className="print:hidden">
+          <AppSidebar />
+        </div>
+        <div className="min-w-0 flex-1">
+          <header className="flex items-center gap-2 border-b px-4 py-2 md:hidden print:hidden">
+            <SidebarTrigger />
+            <span className="truncate text-sm font-medium">{session.data.festival?.name}</span>
+          </header>
+          <Page>
+            <Outlet />
+          </Page>
+        </div>
+        <SessionExpiredDialog />
+      </SidebarProvider>
+    </ToastProvider>
   );
 }

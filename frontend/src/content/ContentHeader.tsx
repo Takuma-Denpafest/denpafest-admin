@@ -15,19 +15,20 @@ type Props = {
   name: string;
   status: PublishStatus;
   liveState: LiveState;
-  organization: { id: string; name: string };
+  /** 団体が持たないデータなら渡さない */
+  organization?: { id: string; name: string };
   /** 名前の下に添えるもの */
   details?: ReactNode;
   /** 削除できないときは渡さない */
   deletion?: {
     /** 一緒に消えるもの。「営業時間、写真、メニュー」など */
-    parts: string;
+    parts?: string;
     onDelete: () => Promise<unknown>;
     onDeleted: () => Promise<unknown>;
   };
 };
 
-/** 出展、企画、お知らせの、名前と状態と、全体に対する操作 */
+/** 出展、企画、お知らせ、協賛企業の、名前と状態と、全体に対する操作 */
 export function ContentHeader(props: Props) {
   const { id, name, status, liveState, organization, details, deletion } = props;
   const session = useSession().data;
@@ -53,7 +54,7 @@ export function ContentHeader(props: Props) {
         {deletion && (
           <ConfirmButton
             title={`「${name}」を削除しますか？`}
-            description={`${deletion.parts}も一緒に削除します。${
+            description={`${deletion.parts ? `${deletion.parts}も一緒に削除します。` : ""}${
               session?.canViewAuditLogs
                 ? "監査ログから元に戻せます。"
                 : "変更履歴から元に戻せます。"
@@ -70,7 +71,7 @@ export function ContentHeader(props: Props) {
         )}
       </PageHeader>
       <div className="-mt-4 flex flex-wrap gap-x-6 text-muted-foreground empty:hidden">
-        {session?.canManageOrganizations && (
+        {organization && session?.canManageOrganizations && (
           <Link
             from="/$year"
             to="/$year/organizations/$id"

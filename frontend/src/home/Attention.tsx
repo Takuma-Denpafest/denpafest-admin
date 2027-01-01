@@ -9,6 +9,7 @@ import { EventService } from "@/gen/denpafest/admin/v1/event_pb";
 import { FestivalDayService } from "@/gen/denpafest/admin/v1/festival_day_pb";
 import { NewsService } from "@/gen/denpafest/admin/v1/news_pb";
 import { OrganizationService } from "@/gen/denpafest/admin/v1/organization_pb";
+import { SponsorService } from "@/gen/denpafest/admin/v1/sponsor_pb";
 import { isMissingBooth } from "@/organization/booth";
 
 /** 実行委員が確かめて、対応するもの。押すと、その一覧を開く。 */
@@ -17,7 +18,8 @@ export function Attention() {
   const events = useQuery(EventService.method.listEvents);
   const news = useQuery(NewsService.method.listNews);
   const days = useQuery(FestivalDayService.method.listFestivalDays);
-  const queries = [organizations, events, news, days];
+  const sponsors = useQuery(SponsorService.method.listSponsors);
+  const queries = [organizations, events, news, days, sponsors];
   // 一部だけを見て「なし」と出さないように、すべてそろうまで待つ。
   const waiting = queries.find(({ isError }) => isError) ?? queries.find(({ data }) => !data);
 
@@ -63,6 +65,12 @@ export function Attention() {
       to: "/$year/news",
       label: "下書きのままのお知らせ",
       names: (news.data?.items ?? []).filter(isDraft).map(({ title }) => title),
+    },
+    {
+      ...draft,
+      to: "/$year/sponsors",
+      label: "下書きのままの協賛企業",
+      names: (sponsors.data?.items ?? []).filter(isDraft).map(({ name }) => name),
     },
   ];
   const shown = rows.filter(({ names }) => names.length > 0);

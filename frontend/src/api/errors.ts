@@ -31,6 +31,8 @@ const messages: Record<ErrorReason, (info: ErrorInfo) => string> = {
     `使っていた${quote(info.related)}が削除されています。ほかのものを選ぶか、先に元に戻してください。`,
   [ErrorReason.ENDS_BEFORE_START]: () => "開始より後の時刻にしてください。",
   [ErrorReason.OUTSIDE_OPENING_HOURS]: () => "開場時間の中にしてください。",
+  [ErrorReason.OUTSIDE_KARAOKE_HOURS]: () => "カラオケの開始から終了までの時刻にしてください。",
+  [ErrorReason.BEFORE_PREVIOUS_STOP]: () => "前の停留所より前の時刻にはできません。",
   [ErrorReason.OUTSIDE_FESTIVAL_YEAR]: () => "この年度の日付にしてください。",
   [ErrorReason.NO_FESTIVAL_DAYS]: () => "開催日がありません。先に開催日を追加してください。",
   [ErrorReason.NO_PUBLISHED_FESTIVAL]: () => "公開中の年度がありません。",

@@ -1,11 +1,11 @@
-import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { v7 as uuidv7 } from "uuid";
 import type { ApiError } from "@/api/errors";
+import { MoveButtons } from "@/components/MoveButtons";
 import { Row, RowDelete, RowList } from "@/components/RowList";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/ui/button";
+import { PhotoField } from "@/image/PhotoField";
 import type { MenuRow } from "./form";
-import { MenuPhoto } from "./MenuPhoto";
 
 type Props = {
   organizationId: string;
@@ -35,26 +35,12 @@ export function MenuRows({ organizationId, rows, onChange, error }: Props) {
                 title={`${index + 1}品目`}
                 actions={
                   <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`${name}を上へ`}
-                      disabled={index === 0}
-                      onClick={() => move(row, index - 1)}
-                    >
-                      <ArrowUpIcon />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`${name}を下へ`}
-                      disabled={index === rows.length - 1}
-                      onClick={() => move(row, index + 1)}
-                    >
-                      <ArrowDownIcon />
-                    </Button>
+                    <MoveButtons
+                      name={name}
+                      index={index}
+                      count={rows.length}
+                      onMove={(to) => move(row, to)}
+                    />
                     <RowDelete
                       label={`${name}を削除`}
                       onClick={() => onChange((rows) => rows.filter(({ key }) => key !== row.key))}
@@ -62,9 +48,11 @@ export function MenuRows({ organizationId, rows, onChange, error }: Props) {
                   </>
                 }
               >
-                <MenuPhoto
+                <PhotoField
+                  inRow
                   organizationId={organizationId}
-                  name={name}
+                  label="写真（任意）"
+                  name={`${name}の写真`}
                   id={row.imageId}
                   onChange={(imageId) => update(row.key, { imageId })}
                   error={errorOf("image_id")}

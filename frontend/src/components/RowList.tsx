@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,13 +17,20 @@ type RowProps = {
   title: string;
   /** 並べ替えと削除のボタン */
   actions: ReactNode;
+  /** 広い幅で、収まらなくても折り返さない */
+  nowrap?: boolean;
   children: ReactNode;
 };
 
 /** 一覧の1行。狭い幅では、見出し、入力欄、ボタンの順に縦に並べる。広い幅では横に並べ、ボタンを右端に置く。 */
-export function Row({ title, actions, children }: RowProps) {
+export function Row({ title, actions, nowrap, children }: RowProps) {
   return (
-    <li className="group/row relative flex flex-wrap items-start gap-4 @2xl:gap-3">
+    <li
+      className={cn(
+        "group/row relative flex flex-wrap items-start gap-4 @2xl:gap-3",
+        nowrap && "@2xl:flex-nowrap",
+      )}
+    >
       <span className="w-full text-sm font-medium text-muted-foreground @2xl:sr-only">{title}</span>
       {children}
       <div className="flex w-full items-center justify-end gap-1 @2xl:order-1 @2xl:w-auto @2xl:gap-0 @2xl:group-first/row:pt-7">

@@ -82,6 +82,10 @@ impl Entity for NewsContent {
         Ok(news.map(|news| (news.version, (&news).into())))
     }
 
+    fn keep_restricted(&mut self, current: &Self) {
+        self.important = current.important;
+    }
+
     async fn check(&self, change: &mut Change<'_>, _: Uuid) -> Result<(), AppError> {
         check_name("title", &self.title)?;
         check_text("body", self.body.as_deref())?;

@@ -35,6 +35,10 @@ impl Entity for OrganizationContent {
         Ok(organization.map(|organization| (organization.version, (&organization).into())))
     }
 
+    fn keep_restricted(&mut self, current: &Self) {
+        self.org_type = current.org_type;
+    }
+
     async fn check(&self, change: &mut Change<'_>, id: Uuid) -> Result<(), AppError> {
         check_name("name", &self.name)?;
         // 実行委員会は年度に1つで、年度と一緒に作る。ほかの団体との間で種類は変えられない。

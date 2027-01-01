@@ -69,16 +69,14 @@ function OrganizationPage({ organization }: { organization: GetOrganizationRespo
   return (
     <>
       <PageHeader title={content.name}>
-        {session?.canViewAuditLogs && (
-          <Link
-            from={Route.fullPath}
-            to="/$year/audit"
-            search={{ entity: id }}
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            変更履歴
-          </Link>
-        )}
+        <Link
+          from={Route.fullPath}
+          to="/$year/audit"
+          search={{ entity: id }}
+          className={cn(buttonVariants({ variant: "outline" }))}
+        >
+          変更履歴
+        </Link>
         {organization.canDelete && (
           <DeleteOrganization id={id} name={content.name} version={version} />
         )}

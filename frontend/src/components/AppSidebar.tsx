@@ -59,6 +59,7 @@ function memberPages({ id, type }: Organization) {
     { to: "/$year/events", label: "企画", icon: TicketIcon } as const,
     { to: "/$year/news", label: "お知らせ", icon: MegaphoneIcon } as const,
     { to: "/$year/organizations/$id", id, label: "団体の情報", icon: UsersIcon } as const,
+    { to: "/$year/audit", label: "変更履歴", icon: HistoryIcon } as const,
   ];
 }
 

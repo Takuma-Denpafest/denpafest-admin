@@ -102,6 +102,10 @@ impl Entity for EventContent {
         Ok(event.map(|event| (event.version, (&event).into())))
     }
 
+    fn keep_restricted(&mut self, current: &Self) {
+        self.location_id = current.location_id;
+    }
+
     async fn check(&self, change: &mut Change<'_>, _: Uuid) -> Result<(), AppError> {
         check_name("title", &self.title)?;
         check_text("description", self.description.as_deref())?;

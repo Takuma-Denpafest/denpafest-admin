@@ -183,6 +183,10 @@ impl Entity for BoothContent {
         Ok(booth.map(|booth| (booth.version, (&booth).into())))
     }
 
+    fn keep_restricted(&mut self, current: &Self) {
+        self.location_id = current.location_id;
+    }
+
     async fn check(&self, change: &mut Change<'_>, id: Uuid) -> Result<(), AppError> {
         self.check_values()?;
         self.check_references(change).await?;

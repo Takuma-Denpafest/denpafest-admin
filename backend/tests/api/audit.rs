@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::{
     booth::{add_location, get, info, organization, save, setup, version},
-    login::session,
+    login::{register, session},
     support::{Client, Reply},
 };
 
@@ -17,14 +17,18 @@ async fn logs(client: &Client, filter: Value) -> Vec<Value> {
 
 /// 対象の最新の記録から巻き戻す。
 pub async fn restore(client: &Client, entity_id: &str) -> Reply {
-    let log = logs(client, json!({ "entityId": entity_id }))
-        .await
-        .remove(0);
+    restore_as(client, "", entity_id).await
+}
+
+/// 1つの団体がした変更のうち、対象の最新の記録から巻き戻す。
+async fn restore_as(client: &Client, organization: &str, entity_id: &str) -> Reply {
+    let filter = json!({ "organizationId": organization, "entityId": entity_id });
+    let log = logs(client, filter).await.remove(0);
     let detail = client
         .call("AuditService/GetAuditLog", json!({ "id": log["id"] }))
         .await
         .ok();
-    assert_eq!(detail["canRestore"], true, "{detail}");
+    assert!(detail.get("restored").is_some(), "{detail}");
     client
         .call(
             "AuditService/Restore",
@@ -82,8 +86,6 @@ async fn every_change_is_recorded_without_passwords() {
 
     let by_member = logs(&s.admin, json!({ "organizationId": s.organization })).await;
     assert_eq!(by_member.len(), 3);
-    let reply = s.member.call("AuditService/ListAuditLogs", json!({})).await;
-    assert_eq!(reply.code(), "permission_denied");
     s.test_db.drop().await;
 }
 
@@ -142,6 +144,79 @@ async fn a_change_is_undone_with_its_details() {
         .await
         .remove(0);
     assert_eq!(log["action"], "AUDIT_ACTION_RESTORE");
+    s.test_db.drop().await;
+}
+
+#[tokio::test]
+async fn organizations_undo_only_their_own_changes() {
+    let s = setup().await;
+    let detail = |log: &Value| {
+        s.member
+            .call("AuditService/GetAuditLog", json!({ "id": log["id"] }))
+    };
+    let undo = |log: &Value, version: &Value| {
+        s.member.call(
+            "AuditService/Restore",
+            json!({ "auditLogId": log["id"], "currentVersion": version }),
+        )
+    };
+    save(&s.member, &s.booth, json!({ "name": "間違い" }))
+        .await
+        .ok();
+    save(&s.admin, &s.booth, json!({ "locationId": s.location }))
+        .await
+        .ok();
+    let all = logs(&s.admin, json!({ "entityId": s.booth })).await;
+    let own = logs(&s.member, json!({ "organizationId": s.organization })).await;
+    assert!(own.iter().all(|log| log["organizationName"] == "模擬店A"));
+    let (by_admin, by_member) = (&all[0], &all[1]);
+
+    // ほかの団体がした変更は、自分の出展への変更でも扱えない。
+    let list = "AuditService/ListAuditLogs";
+    let admin = by_admin["organizationName"].as_str().unwrap();
+    assert_eq!(admin, "実行委員会");
+    for reply in [
+        s.member.call(list, json!({})).await,
+        detail(by_admin).await,
+        undo(by_admin, &json!("3")).await,
+    ] {
+        assert_eq!(reply.code(), "permission_denied");
+    }
+    let (_, password) = register(&s.admin, "模擬店B").await;
+    let mut other = Client::new(&s.app);
+    other.log_in(&password).await.ok();
+    let body = json!({ "organizationId": s.organization });
+    assert_eq!(other.call(list, body).await.code(), "permission_denied");
+
+    // 後から実行委員が決めた場所は、そのまま残る。
+    let found = detail(by_member).await.ok();
+    assert_eq!(found["restored"]["booth"]["name"], "たこ焼き");
+    assert_eq!(found["restored"]["booth"]["locationId"], s.location);
+    undo(by_member, &found["currentVersion"]).await.ok();
+    let booth = get(&s.member, &s.booth).await.ok();
+    assert_eq!(booth["content"], found["restored"]["booth"]);
+
+    // 自分で削除したものは、場所もそのまま戻せる。
+    let delete = async |client: &Client| {
+        let version = &get(client, &s.booth).await.ok()["version"];
+        let body = json!({ "id": s.booth, "version": version });
+        client.call("BoothService/DeleteBooth", body).await.ok();
+    };
+    delete(&s.member).await;
+    restore_as(&s.member, &s.organization, &s.booth).await.ok();
+    assert_eq!(
+        get(&s.member, &s.booth).await.ok()["content"],
+        booth["content"]
+    );
+
+    // 実行委員が削除したものは、前の自分の変更を使っても戻せない。
+    delete(&s.admin).await;
+    let found = detail(by_member).await.ok();
+    assert!(found.get("restored").is_none(), "{found}");
+    assert_eq!(
+        undo(by_member, &json!("0")).await.code(),
+        "permission_denied"
+    );
     s.test_db.drop().await;
 }
 
@@ -208,7 +283,7 @@ async fn a_closed_year_keeps_its_history_but_cannot_be_restored() {
         .call("AuditService/GetAuditLog", json!({ "id": log["id"] }))
         .await
         .ok();
-    assert!(detail.get("canRestore").is_none());
+    assert!(detail.get("restored").is_none());
     assert_eq!(detail["before"]["booth"]["name"], "たこ焼き");
     let reply = s
         .admin

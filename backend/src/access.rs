@@ -24,7 +24,7 @@ use uuid::Uuid;
 use crate::{
     error::AppError,
     model::{
-        Booth, Event, Festival, FestivalStatus, Image, LoginSession, News, Organization,
+        AuditLog, Booth, Event, Festival, FestivalStatus, Image, LoginSession, News, Organization,
         OrganizationType,
     },
     proto::denpafest::admin::v1::{self as pb, ACCESS, access},
@@ -89,6 +89,13 @@ pub struct Authorized<R> {
     pub secret: SecretKey,
     /// 問い合わせ番号
     pub request_id: Option<String>,
+}
+
+/// 監査ログの1件
+pub struct Operation {
+    pub log: AuditLog,
+    /// 操作した団体。コマンドでの操作か、削除済みの団体なら空
+    operator: Option<Organization>,
 }
 
 /// 団体が持つデータ
@@ -277,6 +284,44 @@ impl Access {
             .map(|owner| Some(owner.id)))
     }
 
+    /// 監査ログの1件を対象とする操作。その変更をした団体への操作として判定する。
+    pub async fn operation(
+        &self,
+        ctx: &RequestContext,
+        id: Uuid,
+    ) -> Result<Authorized<Operation>, AppError> {
+        let action = self.action(ctx)?;
+        let mut db = self.0.db.clone();
+        let principal = authenticate(&mut db, ctx).await?;
+        let log = AuditLog::filter_by_id(id)
+            .filter(
+                AuditLog::fields()
+                    .festival_id()
+                    .eq(principal.organization.festival_id),
+            )
+            .first()
+            .exec(&mut db)
+            .await?
+            .ok_or(AppError::NotFound)?;
+        let operator = match log.organization_id {
+            Some(id) => {
+                Organization::filter_by_id(id)
+                    .include(Organization::fields().festival())
+                    .first()
+                    .exec(&mut db)
+                    .await?
+            }
+            None => None,
+        };
+        let operation = Operation { log, operator };
+        self.0.policy.check(
+            &principal.organization,
+            action,
+            &operation.target(&principal),
+        )?;
+        Ok(self.authorized(ctx, db, principal, operation))
+    }
+
     /// 1枚の写真を対象とする操作。その写真を使う団体への操作として判定する。
     pub async fn image(
         &self,
@@ -326,6 +371,16 @@ impl Access {
     pub fn can_on_festival(&self, principal: &Principal, action: &str) -> Result<bool, AppError> {
         let festival = principal.organization.festival.get();
         self.can(principal, action, &Target::Festival(festival))
+    }
+
+    /// 監査ログの1件を対象とする別の操作ができるか
+    pub fn can_on_operation(
+        &self,
+        principal: &Principal,
+        action: &str,
+        operation: &Operation,
+    ) -> Result<bool, AppError> {
+        self.can(principal, action, &operation.target(principal))
     }
 
     /// 団体を対象とする別の操作ができるか。項目ごとの制限にも使う。
@@ -460,6 +515,15 @@ pub fn select_default(organizations: &[Organization]) -> Option<usize> {
 enum Target<'a> {
     Festival(&'a Festival),
     Organization(&'a Organization),
+}
+
+impl Operation {
+    fn target<'a>(&'a self, principal: &'a Principal) -> Target<'a> {
+        match &self.operator {
+            Some(operator) => Target::Organization(operator),
+            None => Target::Festival(principal.organization.festival.get()),
+        }
+    }
 }
 
 struct Policy {
@@ -779,10 +843,10 @@ mod tests {
                 "{action}"
             );
         }
-        // 団体は、自分の団体の一覧だけを見られる。
+        // 団体は、自分の団体の一覧と、自分がした変更だけを扱える。
         let policy = Policy::load().unwrap();
         let [own, other] = [(); 2].map(|()| organization(OrganizationType::Commercial, Published));
-        for action in ["listEvents", "listNews"] {
+        for action in ["listEvents", "listNews", "viewAuditLogs", "restore"] {
             let action = action_uid(action).unwrap();
             let allowed = |target| {
                 let target = Target::Organization(target);

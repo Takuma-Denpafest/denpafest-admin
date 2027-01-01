@@ -2,6 +2,7 @@ import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { useInfiniteQuery, useQuery } from "@connectrpc/connect-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { describeLog, entityTypeLabels } from "@/audit/labels";
+import { useSession } from "@/auth/session";
 import { PageTitle } from "@/components/PageTitle";
 import { Panel } from "@/components/Panel";
 import { QueryStatus } from "@/components/QueryStatus";
@@ -19,6 +20,9 @@ import {
 import { formatDateTime } from "@/content/dates";
 import { AuditService, EntityType } from "@/gen/denpafest/admin/v1/audit_pb";
 import { OrganizationService } from "@/gen/denpafest/admin/v1/organization_pb";
+
+/** 団体が変えられるもの */
+const ownTypes = ["booth", "event", "news", "organization"];
 
 const types = {
   booth: EntityType.BOOTH,
@@ -65,14 +69,19 @@ function startOf(date: string, offset = 0) {
   return timestampFromDate(new Date(Date.parse(`${date}T00:00:00+09:00`) + offset));
 }
 
+/** 実行委員にはすべての操作を、団体には自分の団体がした操作だけを見せる。 */
 function AuditLogList() {
+  const session = useSession().data;
+  const isAdmin = session?.canViewAuditLogs === true;
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const organizations = useQuery(OrganizationService.method.listOrganizations).data?.items ?? [];
+  const organizations =
+    useQuery(OrganizationService.method.listOrganizations, {}, { enabled: isAdmin }).data?.items ??
+    [];
   const list = useInfiniteQuery(
     AuditService.method.listAuditLogs,
     {
-      organizationId: search.by,
+      organizationId: isAdmin ? search.by : session?.organization?.id,
       entityType: search.type && types[search.type],
       entityId: search.entity,
       from: search.from ? startOf(search.from) : undefined,
@@ -91,24 +100,28 @@ function AuditLogList() {
 
   return (
     <>
-      <PageTitle>{entityName ? `「${entityName}」の変更履歴` : "監査ログ"}</PageTitle>
+      <PageTitle>
+        {entityName ? `「${entityName}」の変更履歴` : isAdmin ? "監査ログ" : "変更履歴"}
+      </PageTitle>
       <div className="flex flex-wrap items-center gap-3">
-        <NativeSelect
-          aria-label="操作した団体"
-          className="max-w-60"
-          value={search.by ?? ""}
-          onChange={(event) => change({ by: event.target.value || undefined })}
-        >
-          <NativeSelectOption value="">すべての団体の操作</NativeSelectOption>
-          {organizations.map(
-            ({ organization }) =>
-              organization && (
-                <NativeSelectOption key={organization.id} value={organization.id}>
-                  {organization.name}
-                </NativeSelectOption>
-              ),
-          )}
-        </NativeSelect>
+        {isAdmin && (
+          <NativeSelect
+            aria-label="操作した団体"
+            className="max-w-60"
+            value={search.by ?? ""}
+            onChange={(event) => change({ by: event.target.value || undefined })}
+          >
+            <NativeSelectOption value="">すべての団体の操作</NativeSelectOption>
+            {organizations.map(
+              ({ organization }) =>
+                organization && (
+                  <NativeSelectOption key={organization.id} value={organization.id}>
+                    {organization.name}
+                  </NativeSelectOption>
+                ),
+            )}
+          </NativeSelect>
+        )}
         {!search.entity && (
           <NativeSelect
             aria-label="対象の種類"
@@ -118,11 +131,13 @@ function AuditLogList() {
             }
           >
             <NativeSelectOption value="">すべての対象</NativeSelectOption>
-            {Object.entries(types).map(([key, type]) => (
-              <NativeSelectOption key={key} value={key}>
-                {entityTypeLabels[type]}
-              </NativeSelectOption>
-            ))}
+            {Object.entries(types)
+              .filter(([key]) => isAdmin || ownTypes.includes(key))
+              .map(([key, type]) => (
+                <NativeSelectOption key={key} value={key}>
+                  {entityTypeLabels[type]}
+                </NativeSelectOption>
+              ))}
           </NativeSelect>
         )}
         <div className="flex max-w-full items-center gap-2">
@@ -159,7 +174,7 @@ function AuditLogList() {
               <TableRow>
                 <TableHead className="w-44 @max-md:w-32">日時</TableHead>
                 <TableHead>操作</TableHead>
-                <TableHead className="w-1/4 @max-xl:hidden">操作した団体</TableHead>
+                {isAdmin && <TableHead className="w-1/4 @max-xl:hidden">操作した団体</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -180,11 +195,13 @@ function AuditLogList() {
                         {text}
                       </Link>
                     </TableCell>
-                    <TableCell className="truncate @max-xl:hidden" title={log.organizationName}>
-                      {log.organizationName || (
-                        <span className="text-muted-foreground">サーバー</span>
-                      )}
-                    </TableCell>
+                    {isAdmin && (
+                      <TableCell className="truncate @max-xl:hidden" title={log.organizationName}>
+                        {log.organizationName || (
+                          <span className="text-muted-foreground">サーバー</span>
+                        )}
+                      </TableCell>
+                    )}
                   </TableRow>
                 );
               })}

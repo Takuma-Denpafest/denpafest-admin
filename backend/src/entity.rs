@@ -36,6 +36,9 @@ pub trait Entity: Serialize + DeserializeOwned + PartialEq {
     /// 年度の中から探し、版番号と一緒に返す。
     async fn load(change: &mut Change<'_>, id: Uuid) -> Result<Option<(u64, Self)>, AppError>;
 
+    /// 編集のほかに権限が要る項目を、`current` と同じにする。
+    fn keep_restricted(&mut self, _current: &Self) {}
+
     /// 値の誤りと、参照先があるかを調べる。追加、変更、巻き戻しの前に必ず呼ばれる。
     async fn check(&self, change: &mut Change<'_>, id: Uuid) -> Result<(), AppError>;
 

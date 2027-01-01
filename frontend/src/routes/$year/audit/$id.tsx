@@ -18,9 +18,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDateTime } from "@/content/dates";
+import { FieldValue } from "@/content/FieldValue";
 import {
   type ContentField,
-  FieldValue,
   festivalDayFields,
   locationFields,
   newsFields,
@@ -81,7 +81,7 @@ function AuditLogDetail() {
             <dd>{log.organizationName || "サーバー"}</dd>
           </dl>
           <Changes before={detail.before} after={detail.after} />
-          {detail.canRestore && <Restore detail={detail} />}
+          {detail.restored && <Restore detail={detail} />}
         </>
       )}
     </>
@@ -154,15 +154,23 @@ function Diff<Desc extends DescMessage>(props: DiffProps<Desc>) {
   const { schema, fields, before, after, labels = ["変更前", "変更後"] } = props;
   const changed = before && after ? changedFields(schema, before, after) : undefined;
   const sides = [
-    { label: labels[0], content: before },
-    { label: labels[1], content: after },
+    {
+      label: labels[0],
+      content: before,
+      compare: after && ({ to: after, tone: "removed" } as const),
+    },
+    {
+      label: labels[1],
+      content: after,
+      compare: before && ({ to: before, tone: "added" } as const),
+    },
   ].filter(({ content }) => content);
   return (
     <Panel>
       <Table className="table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-28">項目</TableHead>
+            <TableHead className="w-28 @max-md:w-24">項目</TableHead>
             {sides.map(({ label }) => (
               <TableHead key={label}>{sides.length === 1 ? "内容" : label}</TableHead>
             ))}
@@ -173,10 +181,10 @@ function Diff<Desc extends DescMessage>(props: DiffProps<Desc>) {
             .filter(({ key }) => !changed || changed.includes(key))
             .map((field) => (
               <TableRow key={field.key} className="align-top">
-                <TableCell className="text-muted-foreground">{field.label}</TableCell>
-                {sides.map(({ label, content }) => (
+                <TableCell className="align-top text-muted-foreground">{field.label}</TableCell>
+                {sides.map(({ label, content, compare }) => (
                   <TableCell key={label} className="align-top whitespace-normal">
-                    <FieldValue field={field} content={content} />
+                    <FieldValue field={field} content={content} compare={compare} />
                   </TableCell>
                 ))}
               </TableRow>
@@ -189,21 +197,21 @@ function Diff<Desc extends DescMessage>(props: DiffProps<Desc>) {
 
 /** 今の内容との差を見せてから、この変更の前に戻す。 */
 function Restore({ detail }: { detail: GetAuditLogResponse }) {
-  const { log, before, current, currentVersion } = detail;
+  const { log, restored, current, currentVersion } = detail;
   const client = useQueryClient();
   const restore = useMutation(AuditService.method.restore, {
     onSettled: () => client.invalidateQueries(),
   });
-  if (!log || !before) return null;
+  if (!log || !restored) return null;
 
-  if (current && equals(ContentSchema, before, current)) {
+  if (current && equals(ContentSchema, restored, current)) {
     return <p className="text-muted-foreground">今の内容は、この変更の前と同じです。</p>;
   }
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">この変更の前に戻す</h2>
       {current ? (
-        <Changes before={current} after={before} labels={["今の内容", "戻した後"]} />
+        <Changes before={current} after={restored} labels={["今の内容", "戻した後"]} />
       ) : (
         <p>
           今は削除されています。戻すと、上の内容で元どおりになります。

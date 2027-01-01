@@ -42,23 +42,21 @@ export function ContentHeader(props: Props) {
           </span>
         }
       >
-        {session?.canViewAuditLogs && (
-          <Link
-            from="/$year"
-            to="/$year/audit"
-            search={{ entity: id }}
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            変更履歴
-          </Link>
-        )}
+        <Link
+          from="/$year"
+          to="/$year/audit"
+          search={{ entity: id }}
+          className={cn(buttonVariants({ variant: "outline" }))}
+        >
+          変更履歴
+        </Link>
         {deletion && (
           <ConfirmButton
             title={`「${name}」を削除しますか？`}
             description={`${deletion.parts}も一緒に削除します。${
               session?.canViewAuditLogs
                 ? "監査ログから元に戻せます。"
-                : "元に戻せるのは実行委員だけです。"
+                : "変更履歴から元に戻せます。"
             }`}
             action="削除"
             onConfirm={async () => {

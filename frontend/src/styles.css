@@ -23,6 +23,9 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-warning: var(--warning);
+  --color-diff-removed: var(--diff-removed);
+  --color-diff-added: var(--diff-added);
+  --color-diff-different: var(--diff-different);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -61,6 +64,9 @@
   --accent-foreground: #141413;
   --destructive: #b53333;
   --warning: #96550a;
+  --diff-removed: #fbdad5;
+  --diff-added: #cfeccf;
+  --diff-different: #f8e6b8;
   --border: #e3e0d5;
   --input: #cfccc0;
   --ring: #c96442;

@@ -23,9 +23,11 @@ import {
   FieldValue,
   festivalDayFields,
   locationFields,
+  newsFields,
   organizationFields,
   syncSettingsFields,
   useBoothFields,
+  useEventFields,
 } from "@/content/fields";
 import { changedFields } from "@/content/merge";
 import {
@@ -36,8 +38,10 @@ import {
   type GetAuditLogResponse,
 } from "@/gen/denpafest/admin/v1/audit_pb";
 import { BoothContentSchema } from "@/gen/denpafest/admin/v1/booth_pb";
+import { EventContentSchema } from "@/gen/denpafest/admin/v1/event_pb";
 import { FestivalDayContentSchema } from "@/gen/denpafest/admin/v1/festival_day_pb";
 import { LocationContentSchema } from "@/gen/denpafest/admin/v1/location_pb";
+import { NewsContentSchema } from "@/gen/denpafest/admin/v1/news_pb";
 import { OrganizationContentSchema } from "@/gen/denpafest/admin/v1/organization_pb";
 import { SyncSettingsSchema } from "@/gen/denpafest/admin/v1/sync_pb";
 
@@ -95,6 +99,7 @@ type ChangesProps = {
 /** 種類ごとに、項目の見せ方を選ぶ。 */
 function Changes(props: ChangesProps) {
   const boothFields = useBoothFields();
+  const eventFields = useEventFields();
   const [before, after] = [props.before?.kind, props.after?.kind];
   const pick = <Case extends NonNullable<Content["kind"]["case"]>>(name: Case) => {
     type Value = Extract<Content["kind"], { case: Case }>["value"];
@@ -107,6 +112,10 @@ function Changes(props: ChangesProps) {
   switch (before?.case ?? after?.case) {
     case "booth":
       return <Diff schema={BoothContentSchema} fields={boothFields} {...pick("booth")} />;
+    case "event":
+      return <Diff schema={EventContentSchema} fields={eventFields} {...pick("event")} />;
+    case "news":
+      return <Diff schema={NewsContentSchema} fields={newsFields} {...pick("news")} />;
     case "organization":
       return (
         <Diff

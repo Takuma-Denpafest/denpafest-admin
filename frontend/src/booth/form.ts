@@ -1,5 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { v7 as uuidv7 } from "uuid";
+import { fromRows, type SessionRow, toRows } from "@/content/sessions";
 import { type BoothContent, BoothContentSchema } from "@/gen/denpafest/admin/v1/booth_pb";
 
 /** 入力の途中の内容。行には、追加や削除で入れ替わらない目印を付ける */
@@ -7,8 +8,6 @@ export type BoothForm = Omit<BoothContent, "sessions" | "menu"> & {
   sessions: SessionRow[];
   menu: MenuRow[];
 };
-
-export type SessionRow = { key: string; festivalDayId: string; startsAt: string; endsAt: string };
 
 /** 価格は、消して打ち直せるように文字で持つ */
 export type MenuRow = {
@@ -22,12 +21,7 @@ export type MenuRow = {
 export function toForm(content: BoothContent): BoothForm {
   return {
     ...content,
-    sessions: content.sessions.map(({ festivalDayId, startsAt, endsAt }) => ({
-      key: uuidv7(),
-      festivalDayId,
-      startsAt,
-      endsAt,
-    })),
+    sessions: toRows(content.sessions),
     menu: content.menu.map(({ name, price, description, imageId }) => ({
       key: uuidv7(),
       name,
@@ -47,7 +41,7 @@ export function toContent(form: BoothForm): BoothContent {
     locationId,
     status,
     imageIds,
-    sessions: sessions.map(({ key: _, ...session }) => session),
+    sessions: fromRows(sessions),
     menu: menu.map(({ key: _, price, ...item }) => ({ ...item, price: Number(price) })),
   });
 }

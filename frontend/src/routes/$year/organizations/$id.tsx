@@ -22,7 +22,7 @@ import { ConflictDialog } from "@/content/ConflictDialog";
 import { ContentView, organizationFields } from "@/content/fields";
 import { changedFields } from "@/content/merge";
 import { useSave, type Versioned } from "@/content/useSave";
-import { PublishStatus } from "@/gen/denpafest/admin/v1/booth_pb";
+import { PublishStatus } from "@/gen/denpafest/admin/v1/content_pb";
 import { CredentialService } from "@/gen/denpafest/admin/v1/credential_pb";
 import {
   type GetOrganizationResponse,

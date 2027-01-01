@@ -22,6 +22,8 @@ import { OrganizationService } from "@/gen/denpafest/admin/v1/organization_pb";
 
 const types = {
   booth: EntityType.BOOTH,
+  event: EntityType.EVENT,
+  news: EntityType.NEWS,
   organization: EntityType.ORGANIZATION,
   location: EntityType.LOCATION,
   day: EntityType.FESTIVAL_DAY,

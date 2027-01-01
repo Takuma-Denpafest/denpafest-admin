@@ -1,17 +1,20 @@
 import { useQuery } from "@connectrpc/connect-query";
 import type { ReactNode } from "react";
-import { publishStatusLabels } from "@/booth/labels";
-import type { BoothContent, BoothSession } from "@/gen/denpafest/admin/v1/booth_pb";
+import type { BoothContent } from "@/gen/denpafest/admin/v1/booth_pb";
+import type { PublishStatus, Session } from "@/gen/denpafest/admin/v1/content_pb";
+import type { EventContent } from "@/gen/denpafest/admin/v1/event_pb";
 import {
   type FestivalDayContent,
   FestivalDayService,
 } from "@/gen/denpafest/admin/v1/festival_day_pb";
 import { type LocationContent, LocationService } from "@/gen/denpafest/admin/v1/location_pb";
+import type { NewsContent } from "@/gen/denpafest/admin/v1/news_pb";
 import type { OrganizationContent } from "@/gen/denpafest/admin/v1/organization_pb";
 import type { SyncSettings } from "@/gen/denpafest/admin/v1/sync_pb";
 import { Photo } from "@/image/Photo";
 import { organizationTypeLabels } from "@/organization/labels";
 import { formatDay } from "./dates";
+import { publishStatusLabels } from "./labels";
 
 /** 画面に出す項目。`key` はprotoの項目のlocalName */
 export type ContentField<Content> = {
@@ -45,61 +48,86 @@ export function formatPrice(price: number) {
   return `${price.toLocaleString("ja-JP")}円`;
 }
 
-/** 出展の項目。場所と開催日は、IDの代わりに今の名前で見せる。 */
-export function useBoothFields(): ContentField<BoothContent>[] {
-  const days = useQuery(FestivalDayService.method.listFestivalDays).data?.items;
-  const locations = useQuery(LocationService.method.listLocations).data?.items;
+const statusField: ContentField<{ status: PublishStatus }> = {
+  key: "status",
+  label: "状態",
+  show: ({ status }) => publishStatusLabels[status],
+};
 
-  const dayName = (id: string) => {
+const descriptionField: ContentField<{ description: string }> = {
+  key: "description",
+  label: "紹介文",
+  show: ({ description }) => description,
+};
+
+const imagesField: ContentField<{ imageIds: string[] }> = {
+  key: "imageIds",
+  label: "写真",
+  show: ({ imageIds }) =>
+    imageIds.length > 0 && (
+      <ul className="flex flex-wrap gap-2">
+        {imageIds.map((id, index) => (
+          <li key={id}>
+            <Photo id={id} alt={`${index + 1}枚目の写真`} className="aspect-4/3 w-24" />
+          </li>
+        ))}
+      </ul>
+    ),
+};
+
+/** 開催日のIDを、今の日付にする。 */
+export function useDayName() {
+  const days = useQuery(FestivalDayService.method.listFestivalDays).data?.items;
+  return (id: string) => {
     if (!days) return "";
     const date = days.find((day) => day.id === id)?.content?.date;
     return date ? formatDay(date) : "削除された開催日";
   };
-  const locationName = (id: string) => {
+}
+
+function useLocationField(): ContentField<{ locationId: string }> {
+  const locations = useQuery(LocationService.method.listLocations).data?.items;
+  const name = (id: string) => {
     if (!id) return "未定";
     if (!locations) return "";
     return locations.find((location) => location.id === id)?.content?.name ?? "削除された場所";
   };
+  return { key: "locationId", label: "場所", show: ({ locationId }) => name(locationId) };
+}
 
-  const byDay = (a: BoothSession, b: BoothSession) => {
-    const order = ({ festivalDayId, startsAt }: BoothSession) =>
+function useSessionsField(label: string): ContentField<{ sessions: Session[] }> {
+  const days = useQuery(FestivalDayService.method.listFestivalDays).data?.items;
+  const dayName = useDayName();
+  const byDay = (a: Session, b: Session) => {
+    const order = ({ festivalDayId, startsAt }: Session) =>
       `${days?.find(({ id }) => id === festivalDayId)?.content?.date} ${startsAt}`;
     return order(a).localeCompare(order(b));
   };
+  return {
+    key: "sessions",
+    label,
+    show: ({ sessions }) =>
+      sessions.length > 0 && (
+        <ul className="tabular-nums">
+          {sessions.toSorted(byDay).map(({ festivalDayId, startsAt, endsAt }) => (
+            <li key={`${festivalDayId} ${startsAt} ${endsAt}`}>
+              {dayName(festivalDayId)} {startsAt}〜{endsAt}
+            </li>
+          ))}
+        </ul>
+      ),
+  };
+}
 
+/** 出展の項目。場所と開催日は、IDの代わりに今の名前で見せる。 */
+export function useBoothFields(): ContentField<BoothContent>[] {
   return [
     { key: "name", label: "名前", show: ({ name }) => name },
-    { key: "status", label: "状態", show: ({ status }) => publishStatusLabels[status] },
-    { key: "description", label: "紹介文", show: ({ description }) => description },
-    { key: "locationId", label: "場所", show: ({ locationId }) => locationName(locationId) },
-    {
-      key: "sessions",
-      label: "営業時間",
-      show: ({ sessions }) =>
-        sessions.length > 0 && (
-          <ul className="tabular-nums">
-            {sessions.toSorted(byDay).map(({ festivalDayId, startsAt, endsAt }) => (
-              <li key={`${festivalDayId} ${startsAt} ${endsAt}`}>
-                {dayName(festivalDayId)} {startsAt}〜{endsAt}
-              </li>
-            ))}
-          </ul>
-        ),
-    },
-    {
-      key: "imageIds",
-      label: "写真",
-      show: ({ imageIds }) =>
-        imageIds.length > 0 && (
-          <ul className="flex flex-wrap gap-2">
-            {imageIds.map((id, index) => (
-              <li key={id}>
-                <Photo id={id} alt={`${index + 1}枚目の写真`} className="aspect-4/3 w-24" />
-              </li>
-            ))}
-          </ul>
-        ),
-    },
+    statusField,
+    descriptionField,
+    useLocationField(),
+    useSessionsField("営業時間"),
+    imagesField,
     {
       key: "menu",
       label: "メニュー",
@@ -125,6 +153,25 @@ export function useBoothFields(): ContentField<BoothContent>[] {
     },
   ];
 }
+
+export function useEventFields(): ContentField<EventContent>[] {
+  return [
+    { key: "title", label: "企画名", show: ({ title }) => title },
+    statusField,
+    descriptionField,
+    useLocationField(),
+    useSessionsField("日程"),
+    imagesField,
+  ];
+}
+
+export const newsFields: ContentField<NewsContent>[] = [
+  { key: "title", label: "見出し", show: ({ title }) => title },
+  statusField,
+  { key: "body", label: "本文", show: ({ body }) => body },
+  { key: "important", label: "重要", show: ({ important }) => (important ? "はい" : "いいえ") },
+  imagesField,
+];
 
 /** 値がないときは、読み込み漏れと区別できるように「なし」と出す。 */
 export function FieldValue<Content>(props: { field: ContentField<Content>; content?: Content }) {

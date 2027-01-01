@@ -6,8 +6,10 @@ import {
   HistoryIcon,
   HouseIcon,
   MapPinIcon,
+  MegaphoneIcon,
   RefreshCwIcon,
   StoreIcon,
+  TicketIcon,
   UsersIcon,
 } from "lucide-react";
 import { LogoutButton } from "@/auth/LogoutButton";
@@ -39,6 +41,8 @@ const adminPages = [
   { to: "/$year", label: "ホーム", icon: HouseIcon, exact: true },
   { to: "/$year/organizations", label: "団体", icon: UsersIcon },
   { to: "/$year/booths", label: "出展", icon: StoreIcon },
+  { to: "/$year/events", label: "企画", icon: TicketIcon },
+  { to: "/$year/news", label: "お知らせ", icon: MegaphoneIcon },
   { to: "/$year/locations", label: "場所", icon: MapPinIcon },
   { to: "/$year/days", label: "開催日", icon: CalendarDaysIcon },
   { to: "/$year/festivals", label: "年度", icon: ArchiveIcon },
@@ -52,6 +56,8 @@ function memberPages({ id, type }: Organization) {
     ...(type === OrganizationType.NO_BOOTH
       ? []
       : [{ to: "/$year/booth", label: "出展", icon: StoreIcon } as const]),
+    { to: "/$year/events", label: "企画", icon: TicketIcon } as const,
+    { to: "/$year/news", label: "お知らせ", icon: MegaphoneIcon } as const,
     { to: "/$year/organizations/$id", id, label: "団体の情報", icon: UsersIcon } as const,
   ];
 }

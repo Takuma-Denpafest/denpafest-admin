@@ -89,7 +89,7 @@ impl BoothService for Booths {
             organization_name: owner.name.clone(),
             live_state: live.state("booths", auth.resource.id).into(),
             can_edit: can("editBooth")?,
-            can_assign_location: can("assignLocation")?,
+            can_assign_location: can("assignBoothLocation")?,
             ..Default::default()
         })
     }
@@ -124,7 +124,7 @@ impl BoothService for Booths {
         }
         let can_assign_location =
             self.0
-                .can_on_organization(&auth.principal, "assignLocation", owner)?;
+                .can_on_organization(&auth.principal, "assignBoothLocation", owner)?;
         let mut change = auth.begin().await?;
         if !can_assign_location {
             change

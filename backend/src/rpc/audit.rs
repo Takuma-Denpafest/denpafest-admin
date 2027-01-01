@@ -188,12 +188,13 @@ impl Audit {
     /// 編集のほかに権限が要る項目を、変えられない人か
     fn limited(&self, principal: &Principal, entity_type: EntityType) -> Result<bool, AppError> {
         let action = match entity_type {
-            EntityType::Booth | EntityType::Event => "assignLocation",
+            EntityType::Booth => "assignBoothLocation",
             EntityType::News => "markNewsImportant",
             EntityType::Organization => "changeOrganizationType",
             EntityType::Festival
             | EntityType::FestivalDay
             | EntityType::Location
+            | EntityType::Event
             | EntityType::Sponsor
             | EntityType::Karaoke
             | EntityType::Bus

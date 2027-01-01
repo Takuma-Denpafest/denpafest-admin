@@ -104,10 +104,6 @@ impl Entity for EventContent {
         Ok(event.map(|event| (event.version, (&event).into())))
     }
 
-    fn keep_restricted(&mut self, current: &Self) {
-        self.location_id = current.location_id;
-    }
-
     fn images(&self) -> Vec<Uuid> {
         self.images.clone()
     }

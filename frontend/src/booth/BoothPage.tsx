@@ -94,7 +94,7 @@ function Editor({ id, booth }: { id: string; booth: GetBoothResponse }) {
         <LocationField
           value={form.locationId}
           onChange={(locationId) => change({ locationId })}
-          canAssign={booth.canAssignLocation}
+          disabled={!booth.canAssignLocation}
           error={errorOf("location_id")}
         />
       </FormSection>

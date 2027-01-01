@@ -90,7 +90,6 @@ impl EventService for Events {
             organization_name: owner.name.clone(),
             live_state: live.state("events", auth.resource.id).into(),
             can_edit: can("editEvent")?,
-            can_assign_location: can("assignLocation")?,
             ..Default::default()
         })
     }
@@ -123,15 +122,7 @@ impl EventService for Events {
         if content.organization_id != owner.id {
             return Err(AppError::PermissionDenied.into());
         }
-        let can_assign_location =
-            self.0
-                .can_on_organization(&auth.principal, "assignLocation", owner)?;
         let mut change = auth.begin().await?;
-        if !can_assign_location {
-            change
-                .keep(id, version, &content, |event| &event.location_id)
-                .await?;
-        }
         let version = change.update(id, version, content).await?;
         change.commit().await?;
         Response::ok(UpdateEventResponse {

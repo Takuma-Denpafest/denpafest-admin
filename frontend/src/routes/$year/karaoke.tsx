@@ -121,7 +121,6 @@ function Editor({ karaoke }: { karaoke: GetKaraokeResponse }) {
         <LocationField
           value={form.locationId}
           onChange={(locationId) => change({ locationId })}
-          canAssign
           error={errorOf("location_id")}
         />
         <TextAreaField

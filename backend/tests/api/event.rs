@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
+    audit::restore_as,
     booth::{Setup, info, organization, setup, version},
     login::register,
     support::{Client, Reply},
@@ -100,20 +101,29 @@ async fn members_edit_only_their_own_events() {
                 json!({ "organizationId": s.organization }),
             )
             .await,
-        // 場所と持ち主は変えられない。
-        save(&s.member, &event, json!({ "locationId": s.location })).await,
+        // 持ち主は変えられない。
         save(&s.member, &event, json!({ "organizationId": other })).await,
     ] {
         assert_eq!(reply.code(), "permission_denied");
     }
     assert!(titles(&stranger, &other).await.is_empty());
 
-    save(&s.admin, &event, json!({ "locationId": s.location }))
+    // 場所は団体が選び、未定に戻すこともできる。
+    save(&s.member, &event, json!({ "locationId": s.location }))
         .await
         .ok();
-    save(&s.member, &event, json!({ "title": "定期演奏会" }))
+    let content = get(&s.member, &event).await.ok()["content"].clone();
+    assert_eq!(content["locationId"], json!(s.location));
+    save(&s.member, &event, json!({ "locationId": "" }))
         .await
         .ok();
+    let content = get(&s.member, &event).await.ok()["content"].clone();
+    assert!(content.get("locationId").is_none(), "{content}");
+    let reply = save(&s.member, &event, json!({ "locationId": Uuid::new_v4() })).await;
+    assert_eq!(reply.code(), "failed_precondition");
+
+    // 巻き戻すと、自分が変えた場所も戻る。
+    restore_as(&s.member, &s.organization, &event).await.ok();
     let content = get(&s.member, &event).await.ok()["content"].clone();
     assert_eq!(content["locationId"], json!(s.location));
     s.test_db.drop().await;

@@ -21,7 +21,7 @@ pub async fn restore(client: &Client, entity_id: &str) -> Reply {
 }
 
 /// 1つの団体がした変更のうち、対象の最新の記録から巻き戻す。
-async fn restore_as(client: &Client, organization: &str, entity_id: &str) -> Reply {
+pub async fn restore_as(client: &Client, organization: &str, entity_id: &str) -> Reply {
     let filter = json!({ "organizationId": organization, "entityId": entity_id });
     let log = logs(client, filter).await.remove(0);
     let detail = client

@@ -19,7 +19,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDay } from "@/content/dates";
-import { TimetablePanel } from "@/day/TimetablePanel";
 import {
   FestivalDayService,
   type ListFestivalDaysResponse_Item,
@@ -45,8 +44,7 @@ function DayList() {
               <TableHeader>
                 <TableRow>
                   <TableHead>日付</TableHead>
-                  <TableHead className="@max-sm:hidden">開場時間</TableHead>
-                  <TableHead className="w-full">タイムテーブル</TableHead>
+                  <TableHead className="w-full">開場時間</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -58,14 +56,21 @@ function DayList() {
           </Panel>
           <section className="flex flex-col gap-4">
             <h2 className="text-lg font-semibold">タイムテーブル</h2>
-            <div className="grid items-start gap-4 lg:grid-cols-2">
-              {items.map(
-                ({ id, content }) =>
-                  content && (
-                    <TimetablePanel key={id} id={id} content={content} canEdit={canEdit} />
-                  ),
-              )}
-            </div>
+            <Panel>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>日付</TableHead>
+                    <TableHead className="w-full">件数</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((item) => (
+                    <TimetableRow key={item.id} item={item} />
+                  ))}
+                </TableBody>
+              </Table>
+            </Panel>
           </section>
         </>
       )}
@@ -73,40 +78,50 @@ function DayList() {
   );
 }
 
-function DayRow({ item: { id, content } }: { item: ListFestivalDaysResponse_Item }) {
+type RowProps = { item: ListFestivalDaysResponse_Item };
+
+function DayRow({ item: { id, content } }: RowProps) {
   if (!content) return null;
-  const timetable = content.timetable.length > 0 ? `${content.timetable.length}件` : "未入力";
   return (
     <TableRow className="relative">
       <TableCell>
-        <Link
-          from={Route.fullPath}
-          to="/$year/days/$id"
-          params={(prev) => ({ ...prev, id })}
-          className="font-medium underline decoration-border underline-offset-4 after:absolute after:inset-0"
-        >
-          {formatDay(content.date)}
-        </Link>
+        <DayLink id={id} date={content.date} />
       </TableCell>
-      <TableCell className="tabular-nums @max-sm:hidden">
+      <TableCell className="tabular-nums">
         {content.opensAt}〜{content.closesAt}
       </TableCell>
+    </TableRow>
+  );
+}
+
+/** 中身は見せず、入力した件数だけを示す。押すとその日のタイムテーブルが開く。 */
+function TimetableRow({ item: { id, content } }: RowProps) {
+  if (!content) return null;
+  const count = content.timetable.length;
+  return (
+    <TableRow className="relative">
       <TableCell>
-        <Link
-          from={Route.fullPath}
-          to="/$year/days/$id"
-          params={(prev) => ({ ...prev, id })}
-          search={{ tab: "timetable" }}
-          aria-label={`${formatDay(content.date)}のタイムテーブル、${timetable}`}
-          className={cn(
-            "relative z-1 underline decoration-border underline-offset-4",
-            content.timetable.length === 0 && "text-warning",
-          )}
-        >
-          {timetable}
-        </Link>
+        <DayLink id={id} date={content.date} tab="timetable" />
+      </TableCell>
+      <TableCell className={cn("tabular-nums", count === 0 && "text-warning")}>
+        {count > 0 ? `${count}件` : "未入力"}
       </TableCell>
     </TableRow>
+  );
+}
+
+/** 行のどこを押しても開くリンク */
+function DayLink({ id, date, tab }: { id: string; date: string; tab?: "timetable" }) {
+  return (
+    <Link
+      from={Route.fullPath}
+      to="/$year/days/$id"
+      params={(prev) => ({ ...prev, id })}
+      search={{ tab }}
+      className="font-medium underline decoration-border underline-offset-4 after:absolute after:inset-0"
+    >
+      {formatDay(date)}
+    </Link>
   );
 }
 

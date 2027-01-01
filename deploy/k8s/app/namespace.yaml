@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: denpafest-admin
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    # 設定から消しても、DBと写真を道連れにしない。
+    kustomize.toolkit.fluxcd.io/prune: disabled

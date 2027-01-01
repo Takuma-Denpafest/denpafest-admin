@@ -1,0 +1,53 @@
+# R2の代わり
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: r2
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: r2
+  namespace: r2
+spec:
+  selector:
+    matchLabels:
+      app: r2
+  template:
+    metadata:
+      labels:
+        app: r2
+    spec:
+      containers:
+        - name: rustfs
+          image: rustfs/rustfs:1.1.0
+          env:
+            - name: RUSTFS_ACCESS_KEY
+              value: e2e-access-key
+            - name: RUSTFS_SECRET_KEY
+              value: e2e-secret-access-key
+        - name: create-buckets
+          image: curlimages/curl:8.24.0
+          command: [sh, -c]
+          args:
+            - |
+              for bucket in backup public; do
+                curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors \
+                  --aws-sigv4 aws:amz:auto:s3 --user e2e-access-key:e2e-secret-access-key \
+                  -X PUT "http://127.0.0.1:9000/$bucket" || exit 1
+              done
+              touch /tmp/ready && exec sleep infinity
+          readinessProbe:
+            exec:
+              command: [test, -e, /tmp/ready]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: r2
+  namespace: r2
+spec:
+  selector:
+    app: r2
+  ports:
+    - port: 9000

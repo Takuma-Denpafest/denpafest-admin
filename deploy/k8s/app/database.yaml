@@ -1,0 +1,75 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: db
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  instances: 1
+  # 1台だけなので、止めてよい台数を守る設定は、ノードの入れ替えを妨げるだけになる。
+  enablePDB: false
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie
+  storage:
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 512Mi
+  bootstrap:
+    initdb:
+      database: denpafest
+      owner: denpafest
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: db-backup
+        # バックアップの置き場所の名前。復元すると変わる（restore/kustomization.yaml）。
+        serverName: db-1
+---
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: db-backup
+spec:
+  # この日数のうちなら、どの時刻の状態にも戻せる。
+  retentionPolicy: 30d
+  configuration:
+    # 場所は環境ごとに入れる。
+    destinationPath: s3://unset
+    endpointURL: https://unset.invalid
+    s3Credentials:
+      accessKeyId:
+        name: db-backup
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: db-backup
+        key: SECRET_ACCESS_KEY
+    data:
+      compression: gzip
+    wal:
+      compression: gzip
+  instanceSidecarConfiguration:
+    env:
+      # S3だけにある新しい検査を、S3互換のストレージには求めない。
+      - name: AWS_REQUEST_CHECKSUM_CALCULATION
+        value: when_required
+      - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+        value: when_required
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: db
+spec:
+  cluster:
+    name: db
+  # 毎日3時（UTCで書く。先頭は秒）。その間の変更は、続けて送られる。
+  schedule: "0 0 18 * * *"
+  immediate: true
+  backupOwnerReference: self
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

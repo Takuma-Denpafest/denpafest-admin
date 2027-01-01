@@ -21,3 +21,4 @@ mod status;
 mod storage;
 mod support;
 mod sync;
+mod unused_images;

@@ -79,10 +79,17 @@ impl ImageStore {
             size: i32::try_from(size).map_err(anyhow::Error::from)?,
             created_at: Timestamp::now(),
             used: false,
+            removed_at: None,
         })
         .exec(db)
         .await?;
         Ok(id)
+    }
+
+    /// 本体を消す。すでになければ何もしない。
+    pub async fn delete(&self, id: Uuid) -> Result<(), AppError> {
+        let result = self.0.bucket.delete(&Image::key(id)).await;
+        result.map_err(|error| self.failure(&error))
     }
 
     /// キーから本体を読む。
@@ -132,11 +139,7 @@ impl ImageStore {
                 .await?;
             let remaining = Image::filter_by_id(image.id).first().exec(&mut tx).await?;
             if remaining.is_none() {
-                self.0
-                    .bucket
-                    .delete(&Image::key(image.id))
-                    .await
-                    .map_err(|error| self.failure(&error))?;
+                self.delete(image.id).await?;
             }
             tx.commit().await?;
         }

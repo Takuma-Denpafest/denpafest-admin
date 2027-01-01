@@ -24,6 +24,8 @@ pub use organization::OrganizationContent;
 pub use parts::SessionContent;
 pub use sponsor::SponsorContent;
 
+use std::collections::HashSet;
+
 use serde::{Serialize, de::DeserializeOwned};
 use uuid::Uuid;
 
@@ -46,6 +48,14 @@ pub trait Entity: Serialize + DeserializeOwned + PartialEq {
 
     /// 編集のほかに権限が要る項目を、`current` と同じにする。
     fn keep_restricted(&mut self, _current: &Self) {}
+
+    /// 使っている写真
+    fn images(&self) -> Vec<Uuid> {
+        Vec::new()
+    }
+
+    /// `existing` にない写真を外す。
+    fn drop_missing_images(&mut self, _existing: &HashSet<Uuid>) {}
 
     /// 値の誤りと、参照先があるかを調べる。追加、変更、巻き戻しの前に必ず呼ばれる。
     async fn check(&self, change: &mut Change<'_>, id: Uuid) -> Result<(), AppError>;

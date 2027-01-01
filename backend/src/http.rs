@@ -55,7 +55,10 @@ pub fn app(
         // プロセスが動いているかだけを返す。DBの状態は StatusService で見る。
         .route("/healthz", get(async || StatusCode::OK))
         .merge(images::router(access.clone(), images.clone()))
-        .nest_service("/api", rpc::router(&access, publisher).into_axum_service());
+        .nest_service(
+            "/api",
+            rpc::router(&access, images, publisher).into_axum_service(),
+        );
 
     if let Some(dir) = &config.static_dir {
         // 画面のURLを直接開いたときも index.html を返す。

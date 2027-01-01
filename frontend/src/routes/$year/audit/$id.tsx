@@ -23,6 +23,7 @@ import {
   type ContentField,
   festivalDayFields,
   festivalFields,
+  imageTotalFields,
   locationFields,
   newsFields,
   organizationFields,
@@ -51,6 +52,7 @@ import { LocationContentSchema } from "@/gen/denpafest/admin/v1/location_pb";
 import { NewsContentSchema } from "@/gen/denpafest/admin/v1/news_pb";
 import { OrganizationContentSchema } from "@/gen/denpafest/admin/v1/organization_pb";
 import { SponsorContentSchema } from "@/gen/denpafest/admin/v1/sponsor_pb";
+import { ImageTotalSchema } from "@/gen/denpafest/admin/v1/storage_pb";
 import { SyncSettingsSchema } from "@/gen/denpafest/admin/v1/sync_pb";
 
 export const Route = createFileRoute("/$year/audit/$id")({ component: AuditLogDetail });
@@ -154,6 +156,8 @@ function Changes(props: ChangesProps) {
       return <Diff schema={FestivalContentSchema} fields={festivalFields} {...pick("festival")} />;
     case "sync":
       return <Diff schema={SyncSettingsSchema} fields={syncSettingsFields} {...pick("sync")} />;
+    case "images":
+      return <Diff schema={ImageTotalSchema} fields={imageTotalFields} {...pick("images")} />;
     default:
       return null;
   }
@@ -215,15 +219,24 @@ function Diff<Desc extends DescMessage>(props: DiffProps<Desc>) {
 
 /** 今の内容との差を見せてから、この変更の前に戻す。 */
 function Restore({ detail }: { detail: GetAuditLogResponse }) {
-  const { log, restored, current, currentVersion } = detail;
+  const { log, before, restored, current, currentVersion } = detail;
   const client = useQueryClient();
   const restore = useMutation(AuditService.method.restore, {
     onSettled: () => client.invalidateQueries(),
   });
   if (!log || !restored) return null;
 
+  // 消えた写真や、団体が変えられない項目は、変更の前と同じにならない。
+  const isSame = !!before && equals(ContentSchema, restored, before);
+
   if (current && equals(ContentSchema, restored, current)) {
-    return <p className="text-muted-foreground">今の内容は、この変更の前と同じです。</p>;
+    return (
+      <p className="text-muted-foreground">
+        {isSame
+          ? "今の内容は、この変更の前と同じです。"
+          : "この変更で、元に戻せるものはありません。"}
+      </p>
+    );
   }
   return (
     <section className="flex flex-col gap-3">
@@ -231,10 +244,13 @@ function Restore({ detail }: { detail: GetAuditLogResponse }) {
       {current ? (
         <Changes before={current} after={restored} labels={["今の内容", "戻した後"]} />
       ) : (
-        <p>
-          今は削除されています。戻すと、上の内容で元どおりになります。
-          {log.entityType === EntityType.ORGANIZATION && "パスワードは新しく発行します。"}
-        </p>
+        <>
+          <p>
+            今は削除されています。戻すと、{isSame ? "上" : "次"}の内容になります。
+            {log.entityType === EntityType.ORGANIZATION && "パスワードは新しく発行します。"}
+          </p>
+          {!isSame && <Changes after={restored} />}
+        </>
       )}
       <div>
         <ConfirmButton
@@ -242,7 +258,7 @@ function Restore({ detail }: { detail: GetAuditLogResponse }) {
           description={
             current
               ? "この変更より後に加えた変更も、上の表のとおりに戻ります。"
-              : "削除する前の内容で元に戻します。"
+              : "上の内容で元に戻します。"
           }
           action="元に戻す"
           onConfirm={() => restore.mutateAsync({ auditLogId: log.id, currentVersion })}

@@ -2,6 +2,8 @@
 //!
 //! 変更はすべて [`Change`] を通す。種類ごとの読み書きは [`Entity`] が受け持つ。
 
+use std::collections::HashSet;
+
 use jiff::Timestamp;
 use serde_json::Value;
 use toasty::{Json, Transaction};
@@ -11,7 +13,7 @@ use crate::{
     access::Authorized,
     entity::Entity,
     error::AppError,
-    model::{AuditAction, AuditLog, EntityType, Festival, FestivalStatus},
+    model::{AuditAction, AuditLog, EntityType, Festival, FestivalStatus, Image},
     opening_hours::check_day,
     proto::denpafest::admin::v1::ErrorReason,
     secret::SecretKey,
@@ -198,9 +200,27 @@ impl Change<'_> {
 
     /// 変更の前の内容のうち、戻してよいもの。戻せなければ、なし
     ///
-    /// `limited` なら、編集のほかに権限が要る項目は今のままにする。
+    /// 消えた写真は除く。`limited` なら、編集のほかに権限が要る項目は今のままにする。
     /// 削除済みのときは、変更した団体が自分で削除した場合だけ、削除する直前のままにして戻せる。
     pub async fn restorable<E: Entity>(
+        &mut self,
+        log: &AuditLog,
+        current: Option<&E>,
+        limited: bool,
+    ) -> Result<Option<E>, AppError> {
+        let mut content = self.content_before(log, current, limited).await?;
+        if let Some(content) = &mut content {
+            let mut existing = HashSet::new();
+            for id in content.images() {
+                let image = Image::filter_by_id(id).first().exec(&mut self.tx).await?;
+                existing.extend(image.map(|image| image.id));
+            }
+            content.drop_missing_images(&existing);
+        }
+        Ok(content)
+    }
+
+    async fn content_before<E: Entity>(
         &mut self,
         log: &AuditLog,
         current: Option<&E>,
@@ -282,6 +302,7 @@ impl Change<'_> {
         }
     }
 
+    /// 変更の前後を監査ログに残し、外した写真に日時を付ける。
     async fn record_content<E: Entity>(
         &mut self,
         action: AuditAction,
@@ -289,6 +310,16 @@ impl Change<'_> {
         before: Option<&E>,
         after: Option<&E>,
     ) -> Result<(), AppError> {
+        let kept = after.map(Entity::images).unwrap_or_default();
+        for image in before.map(Entity::images).unwrap_or_default() {
+            if !kept.contains(&image) {
+                Image::filter_by_id(image)
+                    .update()
+                    .removed_at(Some(Timestamp::now()))
+                    .exec(&mut self.tx)
+                    .await?;
+            }
+        }
         let name = after.or(before).map(Entity::name);
         let json = |content: Option<&E>| {
             content

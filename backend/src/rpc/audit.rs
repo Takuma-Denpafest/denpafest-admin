@@ -19,6 +19,7 @@ use crate::{
         ListAuditLogsResponse, RestoreRequest, RestoreResponse, content::Kind,
     },
     publish::settings::SyncSettingsContent,
+    unused_images::ImageTotal,
 };
 
 const PAGE_SIZE: usize = 50;
@@ -111,7 +112,7 @@ impl AuditService for Audit {
             EntityType::Sponsor => target::<SponsorContent>(&mut change, &log, rights).await?,
             EntityType::Karaoke => target::<KaraokeContent>(&mut change, &log, rights).await?,
             EntityType::Bus => target::<BusContent>(&mut change, &log, rights).await?,
-            EntityType::Sync => Target::default(),
+            EntityType::Sync | EntityType::Image => Target::default(),
         };
         drop(change);
         let read = |json: &Option<toasty::Json<Value>>| {
@@ -176,7 +177,7 @@ impl AuditService for Audit {
                     .await
             }
             EntityType::Bus => change.restore::<BusContent>(&log, version, limited).await,
-            EntityType::Sync => Err(AppError::NotFound),
+            EntityType::Sync | EntityType::Image => Err(AppError::NotFound),
         }?;
         change.commit().await?;
         Response::ok(RestoreResponse::default())
@@ -196,7 +197,8 @@ impl Audit {
             | EntityType::Sponsor
             | EntityType::Karaoke
             | EntityType::Bus
-            | EntityType::Sync => return Ok(false),
+            | EntityType::Sync
+            | EntityType::Image => return Ok(false),
         };
         // 団体が戻せるのは自分のデータだけなので、対象の持ち主は自分の団体になる。
         Ok(!self
@@ -266,6 +268,10 @@ fn read_content(entity_type: EntityType, json: Value) -> Result<pb::Content, App
             let settings: SyncSettingsContent =
                 serde_json::from_value(json).map_err(anyhow::Error::from)?;
             Kind::Sync(Box::new((&settings).into()))
+        }
+        EntityType::Image => {
+            let total: ImageTotal = serde_json::from_value(json).map_err(anyhow::Error::from)?;
+            Kind::Images(Box::new(total.into()))
         }
         EntityType::Festival => parse::<FestivalContent>(json)?,
     };
@@ -363,6 +369,7 @@ fn entity_type(value: pb::EntityType) -> Option<EntityType> {
         pb::EntityType::Sponsor => Some(EntityType::Sponsor),
         pb::EntityType::Karaoke => Some(EntityType::Karaoke),
         pb::EntityType::Bus => Some(EntityType::Bus),
+        pb::EntityType::Image => Some(EntityType::Image),
     }
 }
 
@@ -392,6 +399,7 @@ impl From<&AuditLog> for pb::AuditLog {
             EntityType::Sponsor => pb::EntityType::Sponsor,
             EntityType::Karaoke => pb::EntityType::Karaoke,
             EntityType::Bus => pb::EntityType::Bus,
+            EntityType::Image => pb::EntityType::Image,
         };
         Self {
             id: log.id.to_string(),

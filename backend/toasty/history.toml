@@ -44,3 +44,8 @@ snapshot_name = "0007_snapshot.toml"
 id = 4452269386877225528
 name = "0008_create_sponsors_karaoke_and_bus.sql"
 snapshot_name = "0008_snapshot.toml"
+
+[[migrations]]
+id = 1090166370457635020
+name = "0009_track_removed_images.sql"
+snapshot_name = "0009_snapshot.toml"

@@ -133,6 +133,12 @@ action viewSync, publishNow, editSyncSettings appliesTo {
   resource: Festival,
 };
 
+// 写真の保存先は全年度で1つなので、確定済みの年度を開いていても操作できる。
+action viewStorage, deleteUnusedImages appliesTo {
+  principal: Organization,
+  resource: Festival,
+};
+
 action createOrganization in [change] appliesTo {
   principal: Organization,
   resource: Festival,

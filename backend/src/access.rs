@@ -838,6 +838,8 @@ mod tests {
                 "viewSync",
                 "publishNow",
                 "editSyncSettings",
+                "viewStorage",
+                "deleteUnusedImages",
             ] {
                 assert_eq!(
                     decide(action, status),

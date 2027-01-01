@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -104,6 +106,14 @@ impl Entity for EventContent {
 
     fn keep_restricted(&mut self, current: &Self) {
         self.location_id = current.location_id;
+    }
+
+    fn images(&self) -> Vec<Uuid> {
+        self.images.clone()
+    }
+
+    fn drop_missing_images(&mut self, existing: &HashSet<Uuid>) {
+        self.images.retain(|id| existing.contains(id));
     }
 
     async fn check(&self, change: &mut Change<'_>, _: Uuid) -> Result<(), AppError> {
